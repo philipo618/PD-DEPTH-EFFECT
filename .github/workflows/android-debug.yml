@@ -1,0 +1,336 @@
+name: PD Depth Effect Build & Verify
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+    inputs:
+      build_release:
+        description: 'Require signed production AAB & APK build (fails if signing secrets are missing)'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pd-depth-effect-${{ (github.event_name == 'workflow_dispatch' && inputs.build_release == true) && 'release' || 'debug' }}-${{ github.ref }}
+  cancel-in-progress: ${{ !(github.event_name == 'workflow_dispatch' && inputs.build_release == true) }}
+
+jobs:
+  build-and-verify:
+    name: Build, Test, Lint & Package APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Temurin JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'gradle'
+
+      - name: Ensure Android SDK platform and build tools
+        run: |
+          set -euo pipefail
+          SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
+
+          if { [ -d "$SDK_DIR/platforms/android-37.0" ] || [ -d "$SDK_DIR/platforms/android-37" ]; } && [ -d "$SDK_DIR/build-tools/37.0.0" ]; then
+            echo "Android SDK API 37 platform and build-tools 37.0.0 are already installed."
+            exit 0
+          fi
+
+          SDK_MANAGER="$(find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort | tail -n 1 || true)"
+          if [ -z "$SDK_MANAGER" ]; then
+            echo "::error::Could not locate Android sdkmanager under $SDK_DIR/cmdline-tools"
+            exit 1
+          fi
+
+          yes | "$SDK_MANAGER" --sdk_root="$SDK_DIR" --licenses > /dev/null 2>&1 || true
+
+          if "$SDK_MANAGER" --sdk_root="$SDK_DIR" "platforms;android-37.0" "build-tools;37.0.0" "platform-tools"; then
+            echo "Installed platforms;android-37.0 and build-tools;37.0.0"
+          else
+            "$SDK_MANAGER" --sdk_root="$SDK_DIR" "platforms;android-37" "build-tools;37.0.0" "platform-tools"
+          fi
+
+      - name: Prepare Gradle wrapper
+        run: |
+          set -euo pipefail
+          if [ ! -f "gradlew" ] || [ ! -f "gradle/wrapper/gradle-wrapper.jar" ] || [ ! -f "gradle/wrapper/gradle-wrapper.properties" ]; then
+            echo "::error::Gradle wrapper files are missing from the repository."
+            exit 1
+          fi
+          chmod +x gradlew
+
+      - name: Ensure ephemeral standard Android debug keystore
+        run: |
+          set -euo pipefail
+          if [ ! -f "debug.keystore" ]; then
+            keytool -genkeypair \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+            echo "Generated ephemeral Android debug keystore for CI signing."
+          fi
+
+      - name: Print build environment information
+        run: |
+          set -euo pipefail
+          PROJECT_NAME="$(grep -E '^\s*rootProject\.name\s*=' settings.gradle.kts | head -n 1 | cut -d'"' -f2 || echo 'unknown')"
+          AGP_VERSION="$(grep -E '^agp\s*=' gradle/libs.versions.toml | head -n 1 | cut -d'"' -f2 || echo 'unknown')"
+          KOTLIN_VERSION="$(grep -E '^kotlin\s*=' gradle/libs.versions.toml | head -n 1 | cut -d'"' -f2 || echo 'unknown')"
+          APP_ID="$(grep -E '^\s*applicationId\s*=' app/build.gradle.kts | head -n 1 | cut -d'"' -f2 || echo 'unknown')"
+          VERSION_NAME="$(grep -E '^\s*versionName\s*=' app/build.gradle.kts | head -n 1 | cut -d'"' -f2 || echo 'unknown')"
+          VERSION_CODE="$(grep -E '^\s*versionCode\s*=' app/build.gradle.kts | head -n 1 | awk -F'=' '{print $2}' | tr -d ' ' || echo 'unknown')"
+
+          echo "=== PD Depth Effect Build Info ==="
+          echo "Project Name:   $PROJECT_NAME"
+          echo "Application ID: $APP_ID"
+          echo "Version:        $VERSION_NAME ($VERSION_CODE)"
+          echo "AGP / Kotlin:   $AGP_VERSION / $KOTLIN_VERSION"
+          java -version
+          ./gradlew --no-daemon --version
+
+          {
+            echo "## PD Depth Effect Build Information"
+            echo "| Field | Value |"
+            echo "| --- | --- |"
+            echo "| Project Name | \`$PROJECT_NAME\` |"
+            echo "| Application ID | \`$APP_ID\` |"
+            echo "| Version | \`$VERSION_NAME ($VERSION_CODE)\` |"
+            echo "| AGP | \`$AGP_VERSION\` |"
+            echo "| Kotlin | \`$KOTLIN_VERSION\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Run clean, unit tests, lintDebug, and assembleDebug
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon clean :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --stacktrace
+
+      - name: Stage Debug APK and generate SHA-256 checksum
+        run: |
+          set -euo pipefail
+          EXPECTED_APK="app/build/outputs/apk/debug/app-debug.apk"
+          STAGING_DIR="build-artifacts/PD-DEPTH-EFFECT-DEBUG"
+
+          if [ ! -f "$EXPECTED_APK" ]; then
+            echo "::error::Expected Debug APK not found at $EXPECTED_APK"
+            exit 1
+          fi
+
+          rm -rf "$STAGING_DIR"
+          mkdir -p "$STAGING_DIR"
+          cp "$EXPECTED_APK" "$STAGING_DIR/app-debug.apk"
+          (
+            cd "$STAGING_DIR"
+            sha256sum app-debug.apk > SHA256SUMS.txt
+            sha256sum -c SHA256SUMS.txt
+          )
+
+          APK_HUMAN="$(du -h "$STAGING_DIR/app-debug.apk" | cut -f1)"
+          APK_SHA256="$(awk '{print $1}' "$STAGING_DIR/SHA256SUMS.txt")"
+          {
+            echo ""
+            echo "## Debug APK Artifact"
+            echo "- **File:** \`app-debug.apk\`"
+            echo "- **Size:** $APK_HUMAN"
+            echo "- **SHA-256:** \`$APK_SHA256\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Debug APK artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: PD-DEPTH-EFFECT-DEBUG
+          path: build-artifacts/PD-DEPTH-EFFECT-DEBUG/
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Check release signing secrets
+        id: check_release_secrets
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_release == true }}
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          MISSING=""
+          [ -z "${KEYSTORE_BASE64:-}" ] && MISSING="$MISSING KEYSTORE_BASE64"
+          [ -z "${STORE_PASSWORD:-}" ] && MISSING="$MISSING STORE_PASSWORD"
+          [ -z "${KEY_PASSWORD:-}" ] && MISSING="$MISSING KEY_PASSWORD"
+          if [ -n "$MISSING" ]; then
+            echo "::error::Release build requested (build_release=true), but required GitHub Actions secrets are missing:$MISSING. Production builds never fall back to debug signing."
+            exit 1
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+          echo "All required production signing secrets are present (values not printed)."
+
+      - name: Decode and validate upload keystore
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_release == true && steps.check_release_secrets.outputs.ready == 'true' }}
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          PINNED_CERT_SHA256: ${{ secrets.EXPECTED_UPLOAD_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          KEYSTORE_PATH="$RUNNER_TEMP/my-upload-key.jks"
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+
+          if [ ! -s "$KEYSTORE_PATH" ]; then
+            echo "::error::Decoded upload keystore is empty."
+            exit 1
+          fi
+
+          # Validate keystore readability and alias 'upload' without printing passwords
+          CERT_META="$(keytool -list -v -keystore "$KEYSTORE_PATH" -storepass:env STORE_PASSWORD -alias upload 2>/dev/null)" || {
+            echo "::error::Failed to read upload keystore or locate alias 'upload'. Check KEYSTORE_BASE64 and STORE_PASSWORD."
+            exit 1
+          }
+
+          if echo "$CERT_META" | grep -qi 'CN=Android Debug'; then
+            echo "::error::Upload keystore contains a debug certificate (CN=Android Debug). Production signing rejected."
+            exit 1
+          fi
+
+          EXPECTED_SHA256="$(echo "$CERT_META" | awk -F'SHA256:' '/SHA256:/ {gsub(/[:[:space:]]/, "", $2); print tolower($2); exit}')"
+          if [ -z "$EXPECTED_SHA256" ]; then
+            echo "::error::Could not extract SHA-256 fingerprint for alias 'upload'."
+            exit 1
+          fi
+
+          if [ -n "${PINNED_CERT_SHA256:-}" ]; then
+            NORM_PINNED="$(printf '%s' "$PINNED_CERT_SHA256" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
+            if [ "$EXPECTED_SHA256" != "$NORM_PINNED" ]; then
+              echo "::error::Upload keystore SHA-256 ($EXPECTED_SHA256) does not match pinned secrets.EXPECTED_UPLOAD_CERT_SHA256."
+              exit 1
+            fi
+            echo "Upload keystore SHA-256 matches pinned EXPECTED_UPLOAD_CERT_SHA256."
+          fi
+
+          echo "EXPECTED_UPLOAD_CERT_SHA256=$EXPECTED_SHA256" >> "$GITHUB_ENV"
+          echo "Validated upload keystore alias 'upload'. Upload certificate SHA-256: $EXPECTED_SHA256"
+
+      - name: Build signed Release APK and AAB
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_release == true && steps.check_release_secrets.outputs.ready == 'true' }}
+        env:
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          export KEYSTORE_PATH="$RUNNER_TEMP/my-upload-key.jks"
+          ./gradlew --no-daemon :app:assembleRelease :app:bundleRelease --stacktrace
+
+      - name: Verify release signatures, fingerprints, and generate SHA256SUMS.txt
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_release == true && steps.check_release_secrets.outputs.ready == 'true' }}
+        run: |
+          set -euo pipefail
+          APK_SRC="app/build/outputs/apk/release/app-release.apk"
+          AAB_SRC="app/build/outputs/bundle/release/app-release.aab"
+
+          if [ ! -s "$APK_SRC" ]; then
+            echo "::error::Expected non-empty signed Release APK not found at $APK_SRC"
+            exit 1
+          fi
+          if [ ! -s "$AAB_SRC" ]; then
+            echo "::error::Expected non-empty signed Release AAB not found at $AAB_SRC"
+            exit 1
+          fi
+
+          # 1. Verify APK signature via apksigner and compare SHA-256 certificate digest
+          SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          APKSIGNER="$(find "$SDK_DIR/build-tools" -name apksigner -type f 2>/dev/null | sort | tail -n 1 || true)"
+          if [ -z "$APKSIGNER" ]; then
+            echo "::error::Android apksigner tool not found under $SDK_DIR/build-tools."
+            exit 1
+          fi
+          APK_CERT_OUT="$("$APKSIGNER" verify --print-certs "$APK_SRC")"
+          APK_CERT_SHA256="$(echo "$APK_CERT_OUT" | awk -F'SHA-256 digest:' '/Signer #1 certificate SHA-256 digest:/ {gsub(/[:[:space:]]/, "", $2); print tolower($2); exit}')"
+          if [ -z "$APK_CERT_SHA256" ] || [ "$APK_CERT_SHA256" != "$EXPECTED_UPLOAD_CERT_SHA256" ]; then
+            echo "::error::APK signing certificate SHA-256 ($APK_CERT_SHA256) does not match expected upload certificate ($EXPECTED_UPLOAD_CERT_SHA256)."
+            exit 1
+          fi
+          echo "APK signature verified (matches upload certificate SHA-256)."
+
+          # 2. Verify AAB signature via jarsigner and compare SHA-256 certificate digest
+          jarsigner -verify -strict "$AAB_SRC" > /dev/null || {
+            echo "::error::AAB signature verification failed (jarsigner -verify -strict)."
+            exit 1
+          }
+          AAB_CERT_OUT="$(keytool -printcert -jarfile "$AAB_SRC" 2>/dev/null)"
+          AAB_CERT_SHA256="$(echo "$AAB_CERT_OUT" | awk -F'SHA256:' '/SHA256:/ {gsub(/[:[:space:]]/, "", $2); print tolower($2); exit}')"
+          if [ -z "$AAB_CERT_SHA256" ] || [ "$AAB_CERT_SHA256" != "$EXPECTED_UPLOAD_CERT_SHA256" ]; then
+            echo "::error::AAB signing certificate SHA-256 ($AAB_CERT_SHA256) does not match expected upload certificate ($EXPECTED_UPLOAD_CERT_SHA256)."
+            exit 1
+          fi
+          echo "AAB signature verified (matches upload certificate SHA-256)."
+
+          # 3. Stage APK, AAB, and combined SHA256SUMS.txt
+          STAGING_DIR="build-artifacts/PD-DEPTH-EFFECT-RELEASE"
+          rm -rf "$STAGING_DIR"
+          mkdir -p "$STAGING_DIR"
+          cp "$APK_SRC" "$STAGING_DIR/app-release.apk"
+          cp "$AAB_SRC" "$STAGING_DIR/app-release.aab"
+          (
+            cd "$STAGING_DIR"
+            sha256sum app-release.apk app-release.aab > SHA256SUMS.txt
+            sha256sum -c SHA256SUMS.txt
+          )
+
+          APK_HUMAN="$(du -h "$STAGING_DIR/app-release.apk" | cut -f1)"
+          AAB_HUMAN="$(du -h "$STAGING_DIR/app-release.aab" | cut -f1)"
+          APK_SHA256="$(awk '/app-release\.apk/ {print $1}' "$STAGING_DIR/SHA256SUMS.txt")"
+          AAB_SHA256="$(awk '/app-release\.aab/ {print $1}' "$STAGING_DIR/SHA256SUMS.txt")"
+          {
+            echo ""
+            echo "## Signed Release Artifacts"
+            echo "- **Upload certificate SHA-256:** \`$EXPECTED_UPLOAD_CERT_SHA256\`"
+            echo "| Artifact | Size | SHA-256 |"
+            echo "| --- | --- | --- |"
+            echo "| \`app-release.apk\` | $APK_HUMAN | \`$APK_SHA256\` |"
+            echo "| \`app-release.aab\` | $AAB_HUMAN | \`$AAB_SHA256\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Clean up temporary release keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/my-upload-key.jks"
+
+      - name: Upload signed Release artifacts
+        if: ${{ success() && github.event_name == 'workflow_dispatch' && inputs.build_release == true && hashFiles('build-artifacts/PD-DEPTH-EFFECT-RELEASE/app-release.aab') != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: PD-DEPTH-EFFECT-RELEASE
+          path: build-artifacts/PD-DEPTH-EFFECT-RELEASE/
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Upload test and lint reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: PD-DEPTH-EFFECT-DIAGNOSTICS
+          path: |
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/reports/lint-results-debug.html
+            app/build/reports/lint-results-debug.xml
+          retention-days: 7
+          if-no-files-found: ignore

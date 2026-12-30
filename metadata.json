@@ -1,0 +1,6 @@
+{
+  "name": "PD Depth Effect",
+  "description": "Custom Android lock screen with on-device 3D depth effect segmentation, layered clock typography, parallax motion, real SIM carrier status bar, charging animation, live notification previews, and optional Open-Meteo weather.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
