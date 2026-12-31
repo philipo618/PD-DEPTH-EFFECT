@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — PD Depth Effect</title>
+  <meta name="description" content="Official Privacy Policy for PD Depth Effect (com.aistudio.pdlockscreen.kqvzrm), developed by Philipo Dickson." />
+  <meta name="theme-color" content="#0A192F" />
+  <style>
+    :root {
+      --navy-950: #071226;
+      --navy-900: #0A192F;
+      --navy-800: #112648;
+      --blue-600: #1D4ED8;
+      --blue-500: #2563EB;
+      --blue-100: #DBEAFE;
+      --blue-50: #EFF6FF;
+      --red-600: #DC2626;
+      --red-50: #FEF2F2;
+      --red-200: #FECACA;
+      --white: #FFFFFF;
+      --slate-50: #F8FAFC;
+      --slate-100: #F1F5F9;
+      --slate-200: #E2E8F0;
+      --slate-600: #475569;
+      --slate-700: #334155;
+      --slate-900: #0F172A;
+      --radius: 14px;
+      --shadow: 0 10px 30px rgba(7, 18, 38, 0.08);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Helvetica Neue", Arial, sans-serif;
+      font-size: 16px;
+      line-height: 1.65;
+      color: var(--slate-700);
+      background-color: var(--slate-50);
+    }
+
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 0;
+      background: var(--blue-600);
+      color: var(--white);
+      padding: 10px 16px;
+      z-index: 100;
+      border-radius: 0 0 8px 0;
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .skip-link:focus {
+      left: 0;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, var(--navy-950) 0%, var(--navy-900) 55%, var(--navy-800) 100%);
+      color: var(--white);
+      border-bottom: 4px solid var(--red-600);
+      padding: 44px 20px 38px;
+    }
+
+    .hero-inner {
+      max-width: 920px;
+      margin: 0 auto;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .brand-mark {
+      width: 48px;
+      height: 48px;
+      border-radius: 13px;
+      background: linear-gradient(145deg, var(--blue-500), var(--navy-800));
+      border: 1.5px solid rgba(255, 255, 255, 0.28);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 18px;
+      letter-spacing: 0.5px;
+      color: var(--white);
+      flex-shrink: 0;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .brand-mark::after {
+      content: "";
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 14px;
+      height: 14px;
+      background: var(--red-600);
+      border-radius: 6px 0 0 0;
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.25;
+    }
+
+    .brand-name {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--blue-100);
+    }
+
+    .brand-sub {
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.78);
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: clamp(1.9rem, 4vw, 2.65rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--white);
+    }
+
+    .hero-summary {
+      margin: 0 0 22px;
+      max-width: 720px;
+      color: rgba(255, 255, 255, 0.88);
+      font-size: 1.03rem;
+    }
+
+    .meta-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .meta-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.09);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 0.85rem;
+      color: var(--white);
+    }
+
+    .meta-pill strong {
+      color: var(--blue-100);
+      font-weight: 600;
+    }
+
+    .container {
+      max-width: 920px;
+      margin: -18px auto 56px;
+      padding: 0 20px;
+    }
+
+    .toc-card {
+      background: var(--white);
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 20px 24px;
+      margin-bottom: 24px;
+    }
+
+    .toc-title {
+      margin: 0 0 12px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--navy-900);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .toc-title::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--red-600);
+    }
+
+    .toc-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 6px 18px;
+    }
+
+    .toc-list a {
+      color: var(--blue-600);
+      text-decoration: none;
+      font-size: 0.93rem;
+      font-weight: 500;
+    }
+
+    .toc-list a:hover,
+    .toc-list a:focus {
+      text-decoration: underline;
+      color: var(--navy-900);
+    }
+
+    .policy-card {
+      background: var(--white);
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: clamp(22px, 4vw, 40px);
+    }
+
+    section {
+      padding-bottom: 26px;
+      margin-bottom: 26px;
+      border-bottom: 1px solid var(--slate-200);
+      scroll-margin-top: 24px;
+    }
+
+    section:last-of-type {
+      border-bottom: none;
+      margin-bottom: 0;
+      padding-bottom: 0;
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: 1.32rem;
+      font-weight: 700;
+      color: var(--navy-900);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .sec-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 28px;
+      height: 28px;
+      padding: 0 6px;
+      border-radius: 8px;
+      background: var(--blue-50);
+      border: 1px solid var(--blue-100);
+      color: var(--blue-600);
+      font-size: 0.85rem;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    h3 {
+      margin: 18px 0 8px;
+      font-size: 1.03rem;
+      font-weight: 700;
+      color: var(--navy-800);
+    }
+
+    p {
+      margin: 0 0 12px;
+    }
+
+    ul {
+      margin: 0 0 14px;
+      padding-left: 22px;
+    }
+
+    li {
+      margin-bottom: 7px;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size: 0.88em;
+      background: var(--slate-100);
+      color: var(--navy-900);
+      padding: 2px 6px;
+      border-radius: 5px;
+      word-break: break-word;
+    }
+
+    a {
+      color: var(--blue-600);
+    }
+
+    a:hover,
+    a:focus {
+      color: var(--navy-900);
+    }
+
+    .callout {
+      background: var(--blue-50);
+      border-left: 4px solid var(--blue-600);
+      border-radius: 0 10px 10px 0;
+      padding: 14px 18px;
+      margin: 14px 0;
+      color: var(--slate-900);
+      font-size: 0.95rem;
+    }
+
+    .callout-accent {
+      background: var(--red-50);
+      border-left: 4px solid var(--red-600);
+      border-radius: 0 10px 10px 0;
+      padding: 14px 18px;
+      margin: 14px 0;
+      color: var(--slate-900);
+      font-size: 0.95rem;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      margin: 14px 0;
+      border: 1px solid var(--slate-200);
+      border-radius: 10px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.93rem;
+      text-align: left;
+    }
+
+    thead th {
+      background: var(--navy-900);
+      color: var(--white);
+      padding: 11px 14px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    tbody td {
+      padding: 11px 14px;
+      border-top: 1px solid var(--slate-200);
+      vertical-align: top;
+    }
+
+    tbody tr:nth-child(even) td {
+      background: var(--slate-50);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .badge-local {
+      background: var(--blue-50);
+      color: var(--blue-600);
+      border: 1px solid var(--blue-100);
+    }
+
+    .badge-optional {
+      background: var(--slate-100);
+      color: var(--slate-700);
+      border: 1px solid var(--slate-200);
+    }
+
+    .badge-external {
+      background: var(--red-50);
+      color: var(--red-600);
+      border: 1px solid var(--red-200);
+    }
+
+    .contact-box {
+      background: var(--navy-900);
+      color: var(--white);
+      border-radius: 12px;
+      padding: 22px 24px;
+      margin-top: 12px;
+      border-left: 4px solid var(--red-600);
+    }
+
+    .contact-box p {
+      margin: 0 0 8px;
+      color: rgba(255, 255, 255, 0.9);
+    }
+
+    .contact-box p:last-child {
+      margin-bottom: 0;
+    }
+
+    .contact-box a {
+      color: var(--blue-100);
+      font-weight: 600;
+    }
+
+    .footer {
+      max-width: 920px;
+      margin: 0 auto 40px;
+      padding: 0 20px;
+      text-align: center;
+      font-size: 0.86rem;
+      color: var(--slate-600);
+    }
+
+    .footer p {
+      margin: 4px 0;
+    }
+
+    @media (max-width: 600px) {
+      .hero {
+        padding: 32px 16px 30px;
+      }
+      .container {
+        padding: 0 12px;
+      }
+      .toc-card {
+        padding: 16px 18px;
+      }
+      .policy-card {
+        padding: 20px 16px;
+      }
+    }
+
+    @media print {
+      body {
+        background: var(--white);
+      }
+      .hero {
+        background: var(--white);
+        color: var(--slate-900);
+        border-bottom: 2px solid var(--navy-900);
+      }
+      .hero h1, .hero-summary, .meta-pill, .meta-pill strong, .brand-name, .brand-sub {
+        color: var(--slate-900);
+      }
+      .toc-card, .policy-card {
+        box-shadow: none;
+        border: none;
+      }
+      .skip-link, .toc-card {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to privacy policy</a>
+
+  <header class="hero">
+    <div class="hero-inner">
+      <div class="brand-row">
+        <div class="brand-mark" aria-hidden="true">PD</div>
+        <div class="brand-text">
+          <span class="brand-name">PD Depth Effect</span>
+          <span class="brand-sub">Official Android Application Privacy Policy</span>
+        </div>
+      </div>
+      <h1>Privacy Policy</h1>
+      <p class="hero-summary">
+        This Privacy Policy explains how <strong>PD Depth Effect</strong> handles data when you use our Android personalization app. It is based on a direct inspection of the application's source code, manifest permissions, and included SDKs.
+      </p>
+      <div class="meta-grid" aria-label="Document details">
+        <span class="meta-pill"><strong>Last updated:</strong> December 30, 2026</span>
+        <span class="meta-pill"><strong>Developer:</strong> Philipo Dickson</span>
+        <span class="meta-pill"><strong>Package:</strong> <code>com.aistudio.pdlockscreen.kqvzrm</code></span>
+        <span class="meta-pill"><strong>Model:</strong> Free · No ads</span>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="container">
+    <nav class="toc-card" aria-label="Table of contents">
+      <p class="toc-title">On this page</p>
+      <ul class="toc-list">
+        <li><a href="#introduction">1. Introduction</a></li>
+        <li><a href="#developer">2. Developer Information</a></li>
+        <li><a href="#information-collected">3. Information Collected &amp; Transmitted</a></li>
+        <li><a href="#local-processing">4. Information Processed Locally</a></li>
+        <li><a href="#image-processing">5. Image and Photo Processing</a></li>
+        <li><a href="#permissions">6. Permissions &amp; Why They Are Used</a></li>
+        <li><a href="#notifications-lockscreen">7. Notifications &amp; Lock Screen</a></li>
+        <li><a href="#sharing-third-parties">8. Data Sharing &amp; Third-Party Services</a></li>
+        <li><a href="#retention-deletion">9. Data Retention &amp; Deletion</a></li>
+        <li><a href="#security">10. Data Security</a></li>
+        <li><a href="#children">11. Children's Privacy</a></li>
+        <li><a href="#rights">12. Your Rights &amp; Privacy Choices</a></li>
+        <li><a href="#changes">13. Changes to This Privacy Policy</a></li>
+        <li><a href="#contact">14. Contact Information</a></li>
+      </ul>
+    </nav>
+
+    <article class="policy-card">
+      <section id="introduction">
+        <h2><span class="sec-num">1</span> Introduction</h2>
+        <p>
+          <strong>PD Depth Effect</strong> is a free Android personalization application that provides a custom lock screen experience with layered clock typography, depth-effect foreground cutouts, motion parallax, battery and carrier indicators, optional notification previews, and optional city weather display.
+        </p>
+        <p>
+          The application does not require an account, does not operate a developer-hosted backend server, and does not intentionally include advertising SDKs, analytics trackers, or crash-reporting platforms such as Firebase Analytics or Crashlytics.
+        </p>
+        <div class="callout">
+          <strong>Key summary:</strong> Your imported photos, depth masks, saved styles, and preferences are stored locally on your device. External network requests occur only when you use the optional manual city weather feature (Open-Meteo) or through Google ML Kit's built-in diagnostic telemetry.
+        </div>
+      </section>
+
+      <section id="developer">
+        <h2><span class="sec-num">2</span> Developer Information</h2>
+        <ul>
+          <li><strong>Application Name:</strong> PD Depth Effect</li>
+          <li><strong>Android Package Name:</strong> <code>com.aistudio.pdlockscreen.kqvzrm</code></li>
+          <li><strong>Developer:</strong> Philipo Dickson</li>
+          <li><strong>Category:</strong> Personalization</li>
+          <li><strong>Business Model:</strong> Free, with no advertisements intentionally included</li>
+          <li><strong>Target Audience:</strong> General users (not specifically designed for children)</li>
+          <li><strong>Support Email:</strong> <a href="mailto:philipodickson96@gmail.com">philipodickson96@gmail.com</a></li>
+        </ul>
+      </section>
+
+      <section id="information-collected">
+        <h2><span class="sec-num">3</span> Information Collected &amp; Transmitted Outside the Device</h2>
+        <p>
+          Based on our source-code inspection, <strong>Philipo Dickson does not directly collect, store on developer servers, or sell your personal information</strong>. However, two features/SDKs transmit limited data directly from your device to third-party services:
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Feature / Service</th>
+                <th>Data Sent Off-Device</th>
+                <th>When It Happens</th>
+                <th>Recipient</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Optional City Weather</strong><br /><span class="badge badge-optional">Optional</span></td>
+                <td>City search text you type, selected city latitude &amp; longitude coordinates, and standard HTTPS connection metadata (e.g., IP address).</td>
+                <td>Only when you manually search for a city or refresh your selected weather city.</td>
+                <td>Open-Meteo API<br />(<code>open-meteo.com</code>)</td>
+              </tr>
+              <tr>
+                <td><strong>ML Kit Selfie Segmentation SDK</strong><br /><span class="badge badge-external">SDK Telemetry</span></td>
+                <td>Performance and diagnostic telemetry generated by Google ML Kit (such as device/app metadata, model latency, error codes, and SDK installation/diagnostic identifiers). <strong>Photos are not uploaded.</strong></td>
+                <td>Automatically when the Google ML Kit SDK initializes or runs on-device segmentation, as governed by Google's SDK behavior.</td>
+                <td>Google (ML Kit)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          PD Depth Effect does <strong>not</strong> collect or transmit phone numbers, IMEI numbers, call logs, contacts, precise GPS location, microphone audio, browsing history, or advertising IDs.
+        </p>
+      </section>
+
+      <section id="local-processing">
+        <h2><span class="sec-num">4</span> Information Processed Locally on Your Device</h2>
+        <p>
+          The following information is read and used exclusively on your device to render the lock screen and studio features:
+        </p>
+        <ul>
+          <li><strong>Wallpapers &amp; Project Thumbnails:</strong> Cropped or imported photos saved to the app's private internal storage (<code>filesDir/wallpapers/</code> and <code>filesDir/project_thumbs/</code>), plus temporary camera capture images in <code>cacheDir/camera/</code>.</li>
+          <li><strong>Depth Masks:</strong> Generated foreground cutout PNGs in <code>filesDir/depth_cache/</code> and manual touch-up masks in <code>filesDir/manual_masks/</code>.</li>
+          <li><strong>App Preferences &amp; Saved Styles:</strong> Stored locally using Android Jetpack DataStore (<code>pd_lock_screen_prefs</code>), including clock/font/theme settings, lock-screen toggles, favorite wallpaper IDs, custom wallpaper metadata (including the source content URI string when imported), saved project configurations, and your last manually selected weather city, coordinates, and cached weather snapshot.</li>
+          <li><strong>Battery Status:</strong> Current battery percentage, charging status, and plug source (AC/USB/Wireless) read locally from Android's <code>ACTION_BATTERY_CHANGED</code> broadcast.</li>
+          <li><strong>Device Motion Sensors:</strong> Gravity/accelerometer readings and display rotation used while the preview or lock screen is visible to create subtle parallax movement. Listener registration is removed immediately when the screen is inactive or reduced motion is enabled.</li>
+          <li><strong>Mobile Carrier Name (Optional):</strong> Active SIM carrier name, slot index (up to two SIMs), and signal level icon indicator for display in the lock-screen status bar.</li>
+          <li><strong>Hardware Flashlight State:</strong> Observed locally via Android's <code>CameraManager.TorchCallback</code> to show whether the torch shortcut is on or off.</li>
+        </ul>
+      </section>
+
+      <section id="image-processing">
+        <h2><span class="sec-num">5</span> Image and Photo Processing</h2>
+        <p>
+          All image cropping, resizing, color adjustment, saliency fallback segmentation, manual mask editing, and foreground cutout composition are performed <strong>on your device</strong>.
+        </p>
+        <ul>
+          <li><strong>Photo Selection:</strong> When you import a photo from your device, PD Depth Effect copies the selected image into its private app storage so your lock screen remains available even if the original photo grant expires. No broad gallery or external storage permission is requested.</li>
+          <li><strong>On-Device ML Kit Segmentation:</strong> When portrait segmentation runs, the app passes an in-memory bitmap (<code>InputImage.fromBitmap</code>) to Google ML Kit's on-device Selfie Segmenter (<code>com.google.mlkit:segmentation-selfie</code>) in <code>SINGLE_IMAGE_MODE</code>. The image is not sent to Google's servers or to any developer server.</li>
+          <li><strong>Camera Shortcut &amp; Photo Capture:</strong> Launching the camera from the lock screen opens your device's system camera app via Android's <code>STILL_IMAGE_CAMERA</code> intent. Taking a new background photo from the editor uses Android's <code>TakePicture</code> contract with a temporary <code>FileProvider</code> URI inside <code>cacheDir/camera/</code> (automatically trimmed to the 3 most recent temporary captures).</li>
+        </ul>
+      </section>
+
+      <section id="permissions">
+        <h2><span class="sec-num">6</span> Permissions &amp; Why They Are Required</h2>
+        <p>
+          PD Depth Effect declares only the permissions needed for its core lock-screen, customization, and optional display features:
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Permission / Access</th>
+                <th>Type</th>
+                <th>Purpose in PD Depth Effect</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>FOREGROUND_SERVICE</code> &amp; <code>FOREGROUND_SERVICE_SPECIAL_USE</code></td>
+                <td><span class="badge badge-local">Install-time</span></td>
+                <td>Keeps <code>LockScreenService</code> active only while you enable the custom lock screen, listening for screen on/off and unlock broadcasts.</td>
+              </tr>
+              <tr>
+                <td><code>RECEIVE_BOOT_COMPLETED</code></td>
+                <td><span class="badge badge-local">Install-time</span></td>
+                <td>Restarts the lock-screen wake listener after device reboot if you have enabled the custom lock screen.</td>
+              </tr>
+              <tr>
+                <td><code>SYSTEM_ALERT_WINDOW</code></td>
+                <td><span class="badge badge-optional">Special Access</span></td>
+                <td>Permits displaying the custom lock screen when the device wakes on Android 10+. Does not bypass your device's PIN, pattern, password, or biometric Keyguard.</td>
+              </tr>
+              <tr>
+                <td><code>POST_NOTIFICATIONS</code></td>
+                <td><span class="badge badge-optional">Runtime (Android 13+)</span></td>
+                <td>Displays the low-priority, ongoing notification required by Android for the active lock-screen foreground service.</td>
+              </tr>
+              <tr>
+                <td><code>READ_PHONE_STATE</code></td>
+                <td><span class="badge badge-optional">Optional Runtime</span></td>
+                <td>Reads active SIM carrier name(s), slot index, and signal level indicator only (up to 2 SIMs). Never reads phone numbers, IMEI, or call logs.</td>
+              </tr>
+              <tr>
+                <td><code>BIND_NOTIFICATION_LISTENER_SERVICE</code></td>
+                <td><span class="badge badge-optional">Special Access</span></td>
+                <td>Allows <code>PdNotificationListenerService</code> to show live notification previews on the custom lock screen only after you explicitly enable Notification Access in Android Settings.</td>
+              </tr>
+              <tr>
+                <td><code>INTERNET</code> &amp; <code>ACCESS_NETWORK_STATE</code></td>
+                <td><span class="badge badge-external">Network</span></td>
+                <td>Checks connectivity and performs optional HTTPS requests to Open-Meteo for city search and weather forecasts (also used by Google ML Kit SDK telemetry).</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          <strong>Permissions NOT requested:</strong> PD Depth Effect does <em>not</em> declare GPS/location permissions (<code>ACCESS_FINE_LOCATION</code> / <code>ACCESS_COARSE_LOCATION</code>), <code>CAMERA</code> runtime permission, microphone (<code>RECORD_AUDIO</code>), contacts, SMS, call logs, or broad external storage/media permissions (<code>READ_EXTERNAL_STORAGE</code>, <code>READ_MEDIA_IMAGES</code>).
+        </p>
+      </section>
+
+      <section id="notifications-lockscreen">
+        <h2><span class="sec-num">7</span> Notifications &amp; Lock Screen Functionality</h2>
+        <p>
+          If you grant <strong>Notification Access</strong> in Android Settings, <code>PdNotificationListenerService</code> reads active, non-ongoing, non-summary notifications whose visibility is not marked secret (<code>VISIBILITY_SECRET</code>).
+        </p>
+        <ul>
+          <li>Notification details (app name, icon, title, text, timestamp, and launch intent) are held <strong>strictly in memory</strong> (capped at the 20 most recent items).</li>
+          <li>They are <strong>never written to disk</strong>, never included in backups, and never transmitted off your device.</li>
+          <li>You can enable <strong>Hide sensitive notification content</strong> inside the app to mask notification titles and message text on the lock screen until unlocked.</li>
+          <li>When Notification Access is disconnected or revoked, the in-memory notification list is immediately cleared.</li>
+          <li>PD Depth Effect's custom lock screen sits visually ahead of the system Keyguard when enabled; it never replaces, disables, or bypasses your device's real PIN, pattern, password, or biometric unlock security.</li>
+        </ul>
+      </section>
+
+      <section id="sharing-third-parties">
+        <h2><span class="sec-num">8</span> Data Sharing &amp; Third-Party Services</h2>
+        <p>
+          Philipo Dickson does not sell, rent, or trade your data. The only external services involved in the app's code and dependencies are:
+        </p>
+        <ul>
+          <li>
+            <strong>Open-Meteo (Weather &amp; Geocoding):</strong> Called over HTTPS only when you search for a city or refresh weather data. Review Open-Meteo's terms and privacy details at
+            <a href="https://open-meteo.com/en/terms" rel="noopener noreferrer">open-meteo.com/en/terms</a>.
+          </li>
+          <li>
+            <strong>Google ML Kit (Selfie Segmentation):</strong> Processes images on-device; transmits diagnostic/performance telemetry to Google. Review Google's ML Kit data disclosure at
+            <a href="https://developers.google.com/ml-kit/android-data-disclosure" rel="noopener noreferrer">developers.google.com/ml-kit/android-data-disclosure</a>
+            and Google's Privacy Policy at
+            <a href="https://policies.google.com/privacy" rel="noopener noreferrer">policies.google.com/privacy</a>.
+          </li>
+        </ul>
+        <p>
+          <strong>Android Backup &amp; Device Transfer:</strong> The app manifest currently keeps <code>android:allowBackup="true"</code>. The generated <code>depth_cache/</code> directory is explicitly excluded from both cloud backup and device transfer rules. Other app-private data (such as DataStore preferences, saved wallpapers, thumbnails, and manual masks) may be eligible for standard Android OS backup/device transfer controlled by your Google/device settings.
+        </p>
+        <p>
+          This Privacy Policy web page hosted on GitHub Pages contains no advertising, analytics, cookies, or tracking scripts. Standard web server logs (such as IP address and browser user agent) are handled by GitHub as the hosting provider.
+        </p>
+      </section>
+
+      <section id="retention-deletion">
+        <h2><span class="sec-num">9</span> Data Retention &amp; Deletion</h2>
+        <p>
+          Because Philipo Dickson operates no developer servers for PD Depth Effect, there is no developer-side account or cloud database to retain or delete your data. All user-created data stays on your device until you remove it:
+        </p>
+        <ul>
+          <li><strong>Delete custom wallpapers:</strong> Remove imported wallpapers directly inside the app's Backgrounds/Library screen. This deletes the local file, removes it from preferences, and releases any unused persistable URI permission.</li>
+          <li><strong>Delete saved styles/projects:</strong> Delete individual saved lock-screen styles inside the app, which also deletes their local thumbnails.</li>
+          <li><strong>Clear depth cache:</strong> Use <em>Settings &rarr; Clear Cache</em> to delete cached foreground cutout PNGs in <code>depth_cache/</code>.</li>
+          <li><strong>Reset visual settings:</strong> Use <em>Settings &rarr; Reset Style</em> to reset visual preferences and saved weather settings while preserving your wallpaper library and projects.</li>
+          <li><strong>Clear manual masks &amp; all local data:</strong> Manual touch-up masks in <code>manual_masks/</code> are removed when resetting/reprocessing that wallpaper, clearing app storage in Android Settings, or uninstalling the app. Uninstalling or clearing app storage deletes all locally stored wallpapers, masks, thumbnails, and preferences.</li>
+          <li><strong>Notification previews:</strong> Cleared automatically from memory when dismissed, removed by the source app, when Notification Access is revoked, or when the process stops.</li>
+        </ul>
+        <p>
+          For retention practices of third-party services (Open-Meteo and Google ML Kit telemetry), please refer to their respective privacy documentation linked in Section 8.
+        </p>
+      </section>
+
+      <section id="security">
+        <h2><span class="sec-num">10</span> Data Security</h2>
+        <ul>
+          <li><strong>Private App Storage:</strong> Imported wallpapers, depth masks, thumbnails, and preferences are stored inside Android's sandboxed app-private directories (<code>filesDir</code> and DataStore).</li>
+          <li><strong>Encrypted Network Transport:</strong> Weather and geocoding requests to Open-Meteo use HTTPS (<code>https://</code>).</li>
+          <li><strong>Minimal Permissions:</strong> Photo import avoids broad storage permissions; flashlight control avoids runtime camera permission; notification contents are kept only in memory.</li>
+          <li><strong>No Developer Cloud Storage:</strong> Avoiding developer-operated servers eliminates central storage of your photos or notification data.</li>
+        </ul>
+        <p>
+          No software or device environment can guarantee absolute security. You are encouraged to keep your Android operating system updated and protect your device with a screen lock (PIN, pattern, password, or biometrics).
+        </p>
+      </section>
+
+      <section id="children">
+        <h2><span class="sec-num">11</span> Children's Privacy</h2>
+        <p>
+          PD Depth Effect is intended for a general audience and is <strong>not specifically designed or directed toward children under 13</strong> (or the applicable age of digital consent in your country). The developer does not knowingly collect personal information from children. If you believe a child has submitted personal information via email or through an issue related to the app, please contact us so we can address it promptly.
+        </p>
+      </section>
+
+      <section id="rights">
+        <h2><span class="sec-num">12</span> Your Rights &amp; Privacy Choices</h2>
+        <p>
+          Depending on where you live, you may have rights to access, correct, delete, or restrict processing of personal data. In PD Depth Effect, you stay in direct control through your device:
+        </p>
+        <ul>
+          <li><strong>Opt in or out of optional permissions:</strong> Grant or revoke Overlay access, Notification Access, Phone State (<code>READ_PHONE_STATE</code>), and Notifications anytime in Android System Settings.</li>
+          <li><strong>Opt out of weather network requests:</strong> Leave the Weather widget disabled or avoid searching a city.</li>
+          <li><strong>Hide sensitive notifications:</strong> Toggle notification content redaction inside the app's lock-screen settings.</li>
+          <li><strong>Reduce motion:</strong> Enable <em>Respect Reduced Motion</em> or Android's system reduced-motion setting to disable tilt sensors.</li>
+          <li><strong>Disable backups:</strong> Control app data backup using your Android device backup settings.</li>
+          <li><strong>Delete local data:</strong> Remove wallpapers/projects in-app, clear app storage, or uninstall PD Depth Effect.</li>
+        </ul>
+      </section>
+
+      <section id="changes">
+        <h2><span class="sec-num">13</span> Changes to This Privacy Policy</h2>
+        <p>
+          This Privacy Policy may be updated from time to time to reflect changes in PD Depth Effect's features, dependencies, permissions, or legal requirements. Any updates will be published on this page with a revised <strong>Last updated</strong> date at the top. Continued use of the app after changes are posted indicates acknowledgment of the updated policy.
+        </p>
+        <div class="callout-accent">
+          <strong>Developer verification note:</strong> Before Google Play submission, any future feature that adds accounts, cloud sync, advertising, analytics, or additional SDKs will require updating both this Privacy Policy and the Google Play Data Safety form before release.
+        </div>
+      </section>
+
+      <section id="contact">
+        <h2><span class="sec-num">14</span> Contact Information</h2>
+        <p>
+          If you have questions, privacy concerns, or requests regarding PD Depth Effect or this Privacy Policy, please contact the developer:
+        </p>
+        <div class="contact-box">
+          <p><strong>Developer:</strong> Philipo Dickson</p>
+          <p><strong>Application:</strong> PD Depth Effect (<code>com.aistudio.pdlockscreen.kqvzrm</code>)</p>
+          <p><strong>Email:</strong> <a href="mailto:philipodickson96@gmail.com">philipodickson96@gmail.com</a></p>
+          <p><strong>Source Repository:</strong> <a href="https://github.com/philipo618/PD-DEPTH-EFFECT" rel="noopener noreferrer">github.com/philipo618/PD-DEPTH-EFFECT</a></p>
+        </div>
+      </section>
+    </article>
+  </main>
+
+  <footer class="footer">
+    <p>&copy; 2026 Philipo Dickson &middot; PD Depth Effect</p>
+    <p>This static page uses no cookies, no advertisements, no analytics, and no third-party tracking scripts.</p>
+  </footer>
+</body>
+</html>
