@@ -223,7 +223,7 @@ fun DepthSceneCanvas(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val reducedMotion = remember(config.respectReducedMotion) {
+    val reducedMotion = remember(context, config.respectReducedMotion) {
         config.respectReducedMotion && isSystemReducedMotionEnabled(context)
     }
 

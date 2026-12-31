@@ -170,7 +170,7 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Text(
-                        "Public Privacy Policy URL: [PENDING — developer will add hosted HTTPS URL before Play Store publication]",
+                        "Public Privacy Policy URL:\nhttps://philipo618.github.io/PD-DEPTH-EFFECT/privacy-policy/ (enable GitHub Pages on docs/ to publish live)",
                         style = MaterialTheme.typography.labelSmall,
                         color = cs.onSurfaceVariant,
                     )
@@ -420,7 +420,7 @@ fun SettingsScreen(
                             OutlinedButton(
                                 onClick = onClearCache,
                                 shape = RoundedCornerShape(50),
-                                modifier = Modifier.weight(1f).testTag("settings_clear_cache"),
+                                modifier = Modifier.weight(1f).height(48.dp).testTag("settings_clear_cache"),
                             ) {
                                 Icon(Icons.Rounded.DeleteSweep, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
@@ -430,7 +430,7 @@ fun SettingsScreen(
                                 onClick = onResetSettings,
                                 shape = RoundedCornerShape(50),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = cs.error),
-                                modifier = Modifier.weight(1f).testTag("settings_reset_all"),
+                                modifier = Modifier.weight(1f).height(48.dp).testTag("settings_reset_all"),
                             ) {
                                 Icon(Icons.Rounded.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))

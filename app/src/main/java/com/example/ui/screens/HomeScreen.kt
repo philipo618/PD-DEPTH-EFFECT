@@ -41,6 +41,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -164,11 +165,12 @@ fun HomeScreen(
                 // Live Lock Screen Status Pill
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = Color.Black.copy(alpha = 0.56f),
-                    border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.22f)),
+                    color = Color.Black.copy(alpha = 0.58f),
+                    border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.24f)),
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(14.dp)
+                        .minimumInteractiveComponentSize()
                         .clickable(onClick = onOpenActivation)
                         .testTag("home_status_pill"),
                 ) {
@@ -326,9 +328,10 @@ fun HomeScreen(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
+                        .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(50))
                         .clickable(onClick = onOpenEffects)
-                        .padding(horizontal = 6.dp, vertical = 12.dp),
+                        .padding(horizontal = 8.dp, vertical = 10.dp),
                 ) {
                     Text(
                         text = "See all",
@@ -348,8 +351,8 @@ fun HomeScreen(
                 PopularFeatureRow(
                     icon = Icons.Rounded.PlayArrow,
                     iconColor = EmeraldStatus,
-                    title = "Test Lock Screen",
-                    subtitle = "Preview swipe unlock, notifications & battery live",
+                    title = "Interactive Lock Preview",
+                    subtitle = "Check swipe unlock, live notifications & battery",
                     onClick = onTestLockScreen,
                 )
                 PopularFeatureRow(
@@ -394,8 +397,10 @@ fun HomeScreen(
                     style = MaterialTheme.typography.labelLarge,
                     color = cs.primary,
                     modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(50))
                         .clickable(onClick = onOpenLibrary)
-                        .padding(horizontal = 6.dp, vertical = 12.dp),
+                        .padding(horizontal = 8.dp, vertical = 10.dp),
                 )
             }
             Spacer(modifier = Modifier.height(4.dp))
@@ -541,11 +546,11 @@ private fun QuickActionTile(
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(11.dp))
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
                     .background(iconBg),
             ) {
-                Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
+                Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(21.dp))
             }
             Spacer(modifier = Modifier.height(6.dp))
             Text(

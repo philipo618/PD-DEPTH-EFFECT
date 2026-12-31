@@ -39,9 +39,12 @@ import com.example.ui.theme.PDDepthTheme
 /**
  * Full-screen 3D Depth Custom Lock Screen Activity.
  *
- * Wake priority & stability on Samsung Galaxy S9+ (Android 10):
- * - Pre-staged silently on ACTION_SCREEN_OFF (`EXTRA_PRE_STAGE = true`, turnScreenOn = false)
- *   so the 3D Depth interface is ALREADY displayed on Frame 1 when the user presses Power.
+ * Safe power-button & wake behavior:
+ * - NEVER requests screen wake (`setTurnScreenOn(false)`, `FLAG_TURN_SCREEN_ON` cleared).
+ *   The OS / user's physical Power Button remains solely responsible for waking or sleeping
+ *   the display.
+ * - Uses `setShowWhenLocked(true)` / `FLAG_SHOW_WHEN_LOCKED` to render over Keyguard when
+ *   the screen is legitimately woken by the user.
  * - Reads immediately from [LockScreenSessionCache] for zero loading flash.
  * - NEVER replaces, fakes, or bypasses secure Android/Samsung Keyguard (PIN/pattern/password/fingerprint).
  * - Tapping a notification card safely delegates to [KeyguardManager.requestDismissKeyguard] when
@@ -51,6 +54,8 @@ class LockScreenActivity : ComponentActivity() {
 
     private var isTestMode = false
     private var dismissReceiverRegistered = false
+    private var notifGrantedState = mutableStateOf(false)
+    private var keyguardSecureState = mutableStateOf(false)
 
     private val finishReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -63,12 +68,12 @@ class LockScreenActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         isTestMode = intent?.getBooleanExtra(EXTRA_TEST_MODE, false) ?: false
-        val isPreStage = intent?.getBooleanExtra(EXTRA_PRE_STAGE, false) ?: false
 
-        applyLockScreenWindowFlags(turnScreenOn = !isPreStage)
+        applyLockScreenWindowFlags()
         enableEdgeToEdge()
         hideSystemNavigationChrome()
         registerFinishReceiver()
+        refreshSystemFlags()
 
         val app = application as PDDepthApplication
         val container = app.container
@@ -152,8 +157,8 @@ class LockScreenActivity : ComponentActivity() {
                 }
             }
 
-            val notifGranted = remember { LockScreenPermissions.isNotificationAccessGranted(this) }
-            val keyguardSecure = remember { LockScreenPermissions.isKeyguardSecure(this) }
+            val notifGranted by notifGrantedState
+            val keyguardSecure by keyguardSecureState
 
             BackHandler {
                 if (isTestMode) finishSilently()
@@ -188,13 +193,14 @@ class LockScreenActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         isTestMode = intent.getBooleanExtra(EXTRA_TEST_MODE, isTestMode)
-        val isPreStage = intent.getBooleanExtra(EXTRA_PRE_STAGE, false)
-        applyLockScreenWindowFlags(turnScreenOn = !isPreStage)
+        applyLockScreenWindowFlags()
+        refreshSystemFlags()
     }
 
     override fun onResume() {
         super.onResume()
         hideSystemNavigationChrome()
+        refreshSystemFlags()
     }
 
     override fun onDestroy() {
@@ -205,19 +211,20 @@ class LockScreenActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    private fun applyLockScreenWindowFlags(turnScreenOn: Boolean) {
+    private fun refreshSystemFlags() {
+        notifGrantedState.value = LockScreenPermissions.isNotificationAccessGranted(this)
+        keyguardSecureState.value = LockScreenPermissions.isKeyguardSecure(this)
+    }
+
+    internal fun applyLockScreenWindowFlags() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
-            setTurnScreenOn(turnScreenOn)
+            setTurnScreenOn(false)
         } else {
             @Suppress("DEPRECATION")
-            val flags = if (turnScreenOn) {
-                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
-                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
-            } else {
-                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
-            }
-            window.addFlags(flags)
+            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+            @Suppress("DEPRECATION")
+            window.clearFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
         }
     }
 

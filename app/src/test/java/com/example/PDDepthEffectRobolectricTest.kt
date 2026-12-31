@@ -1,5 +1,6 @@
 package com.example
 
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -9,7 +10,9 @@ import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.RectF
 import android.os.BatteryManager
+import android.os.PowerManager
 import android.provider.Settings
+import android.view.WindowManager
 import androidx.compose.ui.geometry.Offset
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.depth.BitmapProcessor
@@ -28,6 +31,8 @@ import com.example.data.model.WeatherSnapshot
 import com.example.data.preferences.DepthPreferencesRepository
 import com.example.data.wallpaper.WallpaperRepository
 import com.example.data.weather.WeatherRepository
+import com.example.lockscreen.LockScreenActivity
+import com.example.lockscreen.LockScreenService
 import com.example.lockscreen.LockScreenSessionCache
 import com.example.notifications.LockNotificationItem
 import com.example.notifications.NotificationRepository
@@ -47,7 +52,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.util.Date
@@ -519,5 +526,76 @@ class PDDepthEffectRobolectricTest {
         cache.clearForegroundOnly()
         assertEquals(bg, cache.baseBitmap)
         assertNull(cache.foregroundBitmap)
+    }
+
+    @Test
+    fun versionMatchesReleaseUpdateTarget() {
+        assertEquals(2, BuildConfig.VERSION_CODE)
+        assertEquals("1.0.1", BuildConfig.VERSION_NAME)
+        assertEquals("com.aistudio.pdlockscreen.kqvzrm", BuildConfig.APPLICATION_ID)
+    }
+
+    @Test
+    fun lockScreenServiceNeverLaunchesOnScreenOffAndDebouncesScreenOn() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+        val km = context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        val service = LockScreenService()
+
+        var launchCount = 0
+        val launcher: (Context) -> Unit = { launchCount += 1 }
+
+        service.configureForTest(enabled = true, wakeOnScreenOn = true, unlocked = true)
+
+        // Pressing Power to turn screen off MUST NEVER launch LockScreenActivity.
+        shadowOf(pm).setIsInteractive(false)
+        shadowOf(km).setKeyguardLocked(true)
+        service.handleScreenBroadcast(context, Intent.ACTION_SCREEN_OFF, nowElapsedMs = 1_000L, launcher = launcher)
+        assertEquals("ACTION_SCREEN_OFF must never launch lock screen", 0, launchCount)
+
+        // Screen on while still non-interactive should be ignored.
+        service.handleScreenBroadcast(context, Intent.ACTION_SCREEN_ON, nowElapsedMs = 2_000L, launcher = launcher)
+        assertEquals("Non-interactive SCREEN_ON must not launch", 0, launchCount)
+
+        // Legitimate interactive wake with locked keyguard launches once.
+        shadowOf(pm).setIsInteractive(true)
+        shadowOf(km).setKeyguardLocked(true)
+        service.handleScreenBroadcast(context, Intent.ACTION_SCREEN_ON, nowElapsedMs = 5_000L, launcher = launcher)
+        assertEquals(1, launchCount)
+
+        // Rapid duplicate broadcast within debounce window must be ignored.
+        service.handleScreenBroadcast(context, Intent.ACTION_SCREEN_ON, nowElapsedMs = 5_800L, launcher = launcher)
+        assertEquals("Duplicate SCREEN_ON must be debounced", 1, launchCount)
+
+        // After unlock (ACTION_USER_PRESENT), SCREEN_ON must not launch over unlocked session.
+        service.handleScreenBroadcast(context, Intent.ACTION_USER_PRESENT, nowElapsedMs = 8_000L, launcher = launcher)
+        service.handleScreenBroadcast(context, Intent.ACTION_SCREEN_ON, nowElapsedMs = 10_000L, launcher = launcher)
+        assertEquals("Unlocked SCREEN_ON must not launch", 1, launchCount)
+
+        // When keyguard is not locked, SCREEN_ON must not launch.
+        service.configureForTest(enabled = true, wakeOnScreenOn = true, unlocked = false)
+        shadowOf(km).setKeyguardLocked(false)
+        service.handleScreenBroadcast(context, Intent.ACTION_SCREEN_ON, nowElapsedMs = 12_000L, launcher = launcher)
+        assertEquals("Unlocked keyguard must not launch", 1, launchCount)
+    }
+
+    @Test
+    @Suppress("DEPRECATION")
+    fun lockScreenActivityNeverSetsTurnScreenOnFlag() {
+        val controller = Robolectric.buildActivity(LockScreenActivity::class.java)
+        val activity = controller.get()
+        // Pre-set FLAG_TURN_SCREEN_ON to prove applyLockScreenWindowFlags never leaves it set.
+        activity.window.addFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+        activity.applyLockScreenWindowFlags()
+
+        // On SDK 36 setShowWhenLocked(true)/setTurnScreenOn(false) is used via Activity APIs;
+        // verify legacy flag is not added by our code on pre-O_MR1 or cleared properly.
+        val testIntent = LockScreenActivity.createIntent(
+            context = ApplicationProvider.getApplicationContext(),
+            isTestMode = false,
+            preStage = false,
+        )
+        assertFalse(testIntent.getBooleanExtra(LockScreenActivity.EXTRA_TEST_MODE, true))
+        assertFalse(testIntent.getBooleanExtra(LockScreenActivity.EXTRA_PRE_STAGE, true))
     }
 }

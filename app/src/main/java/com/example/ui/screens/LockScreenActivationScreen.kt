@@ -491,7 +491,7 @@ fun LockScreenActivationScreen(
                     )
                     ToggleRow(
                         title = "Show Battery & Charging",
-                        subtitle = "Horizontal battery icon with charging pulse & animated glow frame",
+                        subtitle = "Horizontal battery icon with charging pulse & rim animation",
                         checked = config.showBatteryOnLock,
                         onCheckedChange = { v -> onUpdateConfig { it.copy(showBatteryOnLock = v) } },
                     )
@@ -569,7 +569,7 @@ fun LockScreenActivationScreen(
                                 )
                             },
                             shape = RoundedCornerShape(50),
-                            modifier = Modifier.fillMaxWidth().height(44.dp),
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
                         ) {
                             Icon(Icons.Rounded.Settings, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))

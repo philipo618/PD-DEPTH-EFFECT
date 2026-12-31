@@ -221,7 +221,10 @@ fun CreateScreen(
                 onClick = { showSaveDialog = true },
                 shape = RoundedCornerShape(50),
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
-                modifier = Modifier.height(40.dp).testTag("create_save_project_button"),
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .height(44.dp)
+                    .testTag("create_save_project_button"),
             ) {
                 Text("Save", fontWeight = FontWeight.SemiBold)
             }

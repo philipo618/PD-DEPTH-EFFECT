@@ -88,34 +88,51 @@ fun ThemeScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.weight(1f).fillMaxWidth(),
         ) {
-            // 3 PD Brand Icon Previews at top matching Reference Panel 8
+            // 3 interactive PD Brand Icon Previews at top
             item {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     val iconVariants = listOf(
-                        Triple(Color(0xFF0A1931), Color(0xFF2185FF), "Navy"),
-                        Triple(Color(0xFF090A0D), Color(0xFFEF3E4A), "Crimson"),
-                        Triple(Color(0xFF232C3B), Color(0xFFEF3E4A), "Slate"),
+                        Triple(Color(0xFF0A1931), AppThemePalette.DARK_BLUE, "Navy"),
+                        Triple(Color(0xFF090A0D), AppThemePalette.RED, "Crimson"),
+                        Triple(Color(0xFF232C3B), AppThemePalette.TEAL, "Slate"),
                     )
-                    iconVariants.forEachIndexed { idx, (bg, _, _) ->
+                    iconVariants.forEachIndexed { idx, (bg, targetPalette, label) ->
                         val active = (idx == 0 && config.themePalette in listOf(AppThemePalette.BLUE, AppThemePalette.DARK_BLUE)) ||
                             (idx == 1 && config.themePalette in listOf(AppThemePalette.RED, AppThemePalette.BLACK, AppThemePalette.PURE_BLACK)) ||
                             (idx == 2 && config.themePalette in listOf(AppThemePalette.LIGHT, AppThemePalette.TEAL, AppThemePalette.GREEN, AppThemePalette.PURPLE))
-                        Surface(
-                            shape = RoundedCornerShape(22.dp),
-                            color = cs.surface,
-                            border = BorderStroke(if (active) 2.dp else 1.dp, if (active) cs.primary else cs.outlineVariant),
-                            modifier = Modifier.padding(2.dp),
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Box(modifier = Modifier.padding(8.dp)) {
-                                PdBrandBadge(
-                                    containerColor = bg,
-                                    size = 64.dp,
-                                    cornerRadius = 16.dp,
-                                )
+                            Surface(
+                                shape = RoundedCornerShape(22.dp),
+                                color = cs.surface,
+                                border = BorderStroke(if (active) 2.dp else 1.dp, if (active) cs.primary else cs.outlineVariant),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(22.dp))
+                                    .clickable {
+                                        onUpdateConfig { it.copy(themePalette = targetPalette) }
+                                    }
+                                    .padding(2.dp)
+                                    .testTag("theme_preview_${label.lowercase()}"),
+                            ) {
+                                Box(modifier = Modifier.padding(8.dp)) {
+                                    PdBrandBadge(
+                                        containerColor = bg,
+                                        size = 64.dp,
+                                        cornerRadius = 16.dp,
+                                    )
+                                }
                             }
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (active) cs.primary else cs.onSurfaceVariant,
+                            )
                         }
                     }
                 }

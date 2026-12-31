@@ -89,13 +89,13 @@ import kotlin.math.roundToInt
 
 /**
  * Shared production Custom Lock Screen surface rendered identically inside:
- *   1. Real [LockScreenActivity] (pre-staged on SCREEN_OFF for instant 3D wake)
+ *   1. Real [LockScreenActivity] (shown over Keyguard on legitimate screen wake)
  *   2. Interactive in-app Lock Screen preview ([com.example.ui.screens.LivePreviewScreen])
  *
  * Matches the approved status-bar visual reference:
  *   - Left: Lock icon + real Single/Dual SIM carrier names + compact signal bars (1, 2)
  *   - Right: Translucent dark grey pill housing optional percentage + horizontal iPhone-style
- *     battery glyph with brief charging-start pulse and rotating multi-color charging rim.
+ *     battery glyph with brief charging-start pulse and traveling green pill-outline rim.
  *   - Bottom: Refined tappable notification cards (open destination app respecting Keyguard),
  *     iPhone-style Torch & Camera shortcuts, and swipe-up light-beam unlock gesture.
  */

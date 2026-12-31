@@ -1,5 +1,6 @@
 package com.example.lockscreen
 
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -12,6 +13,8 @@ import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
@@ -21,6 +24,7 @@ import com.example.data.model.DepthProcessingState
 import com.example.system.LockScreenPermissions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,18 +37,27 @@ import kotlinx.coroutines.launch
  * Foreground service keeping a dynamic [BroadcastReceiver] alive for
  * ACTION_SCREEN_OFF, ACTION_SCREEN_ON, and ACTION_USER_PRESENT events.
  *
- * Pre-staging strategy for Samsung Galaxy S9+ / Android 10:
- * - On ACTION_SCREEN_OFF: launches [LockScreenActivity] silently with EXTRA_PRE_STAGE=true
- *   (no screen wake!), so the 3D Depth Lock Screen is already rendered in front of Keyguard
- *   before the user presses Power.
- * - On ACTION_SCREEN_ON: acts as an instant fallback if the activity was trimmed during sleep.
+ * Safe power-button & wake behavior:
+ * - On ACTION_SCREEN_OFF: ONLY records locked state (`isDeviceScreenUnlocked = false`).
+ *   NEVER starts [LockScreenActivity] while the screen is turning off, so pressing
+ *   the physical Power Button always turns the display off and keeps it off.
+ * - On ACTION_SCREEN_ON: launches [LockScreenActivity] (with `turnScreenOn = false`)
+ *   ONLY when enabled, device is interactive and still locked by Keyguard, and outside
+ *   the rapid-broadcast debounce window.
+ * - On ACTION_USER_PRESENT: marks unlocked and silently closes [LockScreenActivity].
  * - Never bypasses Android/Samsung secure Keyguard.
  */
 class LockScreenService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var warmCacheJob: Job? = null
     private var screenReceiverRegistered = false
+
+    @Volatile
     private var isDeviceScreenUnlocked = false
+
+    @Volatile
+    private var lastWakeLaunchElapsedMs = -WAKE_LAUNCH_DEBOUNCE_MS
 
     @Volatile
     private var cachedEnabled = false
@@ -54,31 +67,53 @@ class LockScreenService : Service() {
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent?) {
-            when (intent?.action) {
-                Intent.ACTION_SCREEN_OFF -> {
-                    isDeviceScreenUnlocked = false
-                    if (cachedEnabled && cachedWakeOnScreenOn) {
-                        // Pre-stage silently so the 3D depth interface appears FIRST on Power wake
-                        // without flashing the stock Samsung lock screen.
-                        launchCustomLockScreen(context, preStage = true)
-                    }
-                }
-                Intent.ACTION_SCREEN_ON -> {
-                    if (cachedEnabled && cachedWakeOnScreenOn && !isDeviceScreenUnlocked) {
-                        // Safety fallback in case the pre-staged activity was reclaimed while asleep
-                        launchCustomLockScreen(context, preStage = false)
-                    }
-                }
-                Intent.ACTION_USER_PRESENT -> {
+            handleScreenBroadcast(context, intent?.action)
+        }
+    }
+
+    internal fun handleScreenBroadcast(
+        context: Context,
+        action: String?,
+        nowElapsedMs: Long = SystemClock.elapsedRealtime(),
+        launcher: (Context) -> Unit = { ctx -> launchCustomLockScreen(ctx) },
+    ) {
+        when (action) {
+            Intent.ACTION_SCREEN_OFF -> {
+                // Critical: never launch an Activity on SCREEN_OFF. Doing so causes Android
+                // and OEM skins (e.g. Samsung One UI) to bounce/keep the display awake.
+                isDeviceScreenUnlocked = false
+            }
+            Intent.ACTION_SCREEN_ON -> {
+                if (!cachedEnabled || !cachedWakeOnScreenOn || isDeviceScreenUnlocked) return
+                val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+                val km = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+                // Only display over a legitimately woken, still-locked screen.
+                if (pm != null && !pm.isInteractive) return
+                if (km != null && !km.isKeyguardLocked) {
                     isDeviceScreenUnlocked = true
-                    LockScreenActivity.finishIfActive(context)
+                    return
                 }
+                if (nowElapsedMs - lastWakeLaunchElapsedMs < WAKE_LAUNCH_DEBOUNCE_MS) return
+                lastWakeLaunchElapsedMs = nowElapsedMs
+                launcher(context)
+            }
+            Intent.ACTION_USER_PRESENT -> {
+                isDeviceScreenUnlocked = true
+                LockScreenActivity.finishIfActive(context)
             }
         }
     }
 
+    internal fun configureForTest(enabled: Boolean, wakeOnScreenOn: Boolean, unlocked: Boolean) {
+        cachedEnabled = enabled
+        cachedWakeOnScreenOn = wakeOnScreenOn
+        isDeviceScreenUnlocked = unlocked
+        lastWakeLaunchElapsedMs = -WAKE_LAUNCH_DEBOUNCE_MS
+    }
+
     override fun onCreate() {
         super.onCreate()
+        isDeviceScreenUnlocked = !isKeyguardLocked(this)
         ensureNotificationChannel()
         startForegroundSafely()
         registerScreenReceiver()
@@ -105,19 +140,8 @@ class LockScreenService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        val app = application as? PDDepthApplication
-        if (app != null) {
-            scope.launch {
-                val cfg = app.container.preferencesRepository.configFlow.first()
-                cachedEnabled = cfg.lockScreenEnabled
-                cachedWakeOnScreenOn = cfg.wakeOnScreenOn
-                if (!cfg.lockScreenEnabled) {
-                    stopSelf()
-                } else {
-                    warmDepthCacheIfNeeded(app)
-                }
-            }
-        }
+        // Keep unlocked state synchronized if the service is restarted while active.
+        isDeviceScreenUnlocked = !isKeyguardLocked(this)
         return START_STICKY
     }
 
@@ -130,6 +154,8 @@ class LockScreenService : Service() {
     }
 
     override fun onDestroy() {
+        warmCacheJob?.cancel()
+        warmCacheJob = null
         unregisterScreenReceiver()
         _isRunning.value = false
         scope.cancel()
@@ -139,7 +165,8 @@ class LockScreenService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun warmDepthCacheIfNeeded(app: PDDepthApplication) {
-        scope.launch(Dispatchers.IO) {
+        warmCacheJob?.cancel()
+        warmCacheJob = scope.launch(Dispatchers.IO) {
             val container = app.container
             val cfg = runCatching { container.preferencesRepository.configFlow.first() }.getOrNull() ?: return@launch
             val wps = runCatching { container.wallpaperRepository.allWallpapersFlow.first() }.getOrNull()
@@ -274,21 +301,27 @@ class LockScreenService : Service() {
         screenReceiverRegistered = false
     }
 
-    private fun launchCustomLockScreen(context: Context, preStage: Boolean) {
+    private fun launchCustomLockScreen(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !LockScreenPermissions.canDrawOverlays(context)) {
             return
         }
         val intent = LockScreenActivity.createIntent(
             context = context,
             isTestMode = false,
-            preStage = preStage,
+            preStage = false,
         )
         runCatching { context.startActivity(intent) }
+    }
+
+    private fun isKeyguardLocked(context: Context): Boolean {
+        val km = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager ?: return false
+        return km.isKeyguardLocked
     }
 
     companion object {
         private const val CHANNEL_ID = "pd_lock_screen_service_channel"
         private const val NOTIFICATION_ID = 4108
+        private const val WAKE_LAUNCH_DEBOUNCE_MS = 1_500L
         const val ACTION_STOP = "com.example.lockscreen.ACTION_STOP"
 
         private val _isRunning = MutableStateFlow(false)

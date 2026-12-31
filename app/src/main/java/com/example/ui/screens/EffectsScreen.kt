@@ -23,8 +23,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.BlurOn
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
@@ -314,12 +315,17 @@ fun EffectsScreen(
                             }
                             Spacer(modifier = Modifier.width(14.dp))
                             Column(modifier = Modifier.weight(1f)) {
+                                val isAdjusted = cfg.bgBrightness != 0f || cfg.bgContrast != 1f || cfg.bgSaturation != 1f || cfg.bgTemperature != 0f
                                 Text("Colour Filter", style = MaterialTheme.typography.titleSmall, color = cs.onSurface)
-                                Text("Adjust brightness, contrast & tone.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                                Text(
+                                    if (isAdjusted) "Custom tone active · tap to refine." else "Natural tone · adjust brightness & warmth.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = cs.onSurfaceVariant,
+                                )
                             }
                             Icon(
-                                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                contentDescription = null,
+                                imageVector = if (showColorFilters) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                                contentDescription = if (showColorFilters) "Collapse filters" else "Expand filters",
                                 tint = cs.onSurfaceVariant,
                             )
                         }
