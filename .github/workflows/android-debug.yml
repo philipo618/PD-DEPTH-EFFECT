@@ -263,26 +263,63 @@ jobs:
             echo "::error::Android apksigner tool not found under $SDK_DIR/build-tools."
             exit 1
           fi
-          APK_CERT_OUT="$("$APKSIGNER" verify --print-certs "$APK_SRC")"
-          APK_CERT_SHA256="$(echo "$APK_CERT_OUT" | awk -F'SHA-256 digest:' '/Signer #1 certificate SHA-256 digest:/ {gsub(/[:[:space:]]/, "", $2); print tolower($2); exit}')"
-          if [ -z "$APK_CERT_SHA256" ] || [ "$APK_CERT_SHA256" != "$EXPECTED_UPLOAD_CERT_SHA256" ]; then
+          APK_CERT_OUT="$("$APKSIGNER" verify --verbose --print-certs "$APK_SRC")" || {
+            echo "::error::APK signature verification failed (apksigner verify --verbose --print-certs)."
+            exit 1
+          }
+          # Compatible with legacy ("Signer #1 certificate SHA-256 digest:")
+          # and Build Tools 37+ ("V1/V2/V3/V3.1/V3.2 Signer: certificate SHA-256 digest:").
+          # Requires "certificate SHA-256 digest:" so it never matches "public key SHA-256 digest:".
+          APK_CERT_DIGESTS="$(printf '%s\n' "$APK_CERT_OUT" | sed -nE 's/.*certificate SHA-256 digest:[[:space:]]*([0-9A-Fa-f:]+).*/\1/p' | tr -d ':' | tr '[:upper:]' '[:lower:]' | sort -u)"
+          if [ -z "$APK_CERT_DIGESTS" ]; then
+            echo "::error::Could not extract certificate SHA-256 digest from apksigner output."
+            exit 1
+          fi
+          APK_CERT_COUNT="$(printf '%s\n' "$APK_CERT_DIGESTS" | wc -l | tr -d ' ')"
+          if [ "$APK_CERT_COUNT" -ne 1 ]; then
+            echo "::error::Expected exactly 1 unique APK signing certificate SHA-256 digest, found $APK_CERT_COUNT."
+            exit 1
+          fi
+          APK_CERT_SHA256="$APK_CERT_DIGESTS"
+          if ! [[ "$APK_CERT_SHA256" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::Extracted APK signing certificate SHA-256 has invalid format: $APK_CERT_SHA256"
+            exit 1
+          fi
+          if [ "$APK_CERT_SHA256" != "$EXPECTED_UPLOAD_CERT_SHA256" ]; then
             echo "::error::APK signing certificate SHA-256 ($APK_CERT_SHA256) does not match expected upload certificate ($EXPECTED_UPLOAD_CERT_SHA256)."
             exit 1
           fi
-          echo "APK signature verified (matches upload certificate SHA-256)."
+          echo "APK signature verified (SHA-256 matches upload certificate: $APK_CERT_SHA256)."
 
-          # 2. Verify AAB signature via jarsigner and compare SHA-256 certificate digest
+          # 2. Verify AAB signature independently via jarsigner and compare SHA-256 certificate digest
           jarsigner -verify -strict "$AAB_SRC" > /dev/null || {
             echo "::error::AAB signature verification failed (jarsigner -verify -strict)."
             exit 1
           }
-          AAB_CERT_OUT="$(keytool -printcert -jarfile "$AAB_SRC" 2>/dev/null)"
-          AAB_CERT_SHA256="$(echo "$AAB_CERT_OUT" | awk -F'SHA256:' '/SHA256:/ {gsub(/[:[:space:]]/, "", $2); print tolower($2); exit}')"
-          if [ -z "$AAB_CERT_SHA256" ] || [ "$AAB_CERT_SHA256" != "$EXPECTED_UPLOAD_CERT_SHA256" ]; then
+          AAB_CERT_OUT="$(keytool -printcert -jarfile "$AAB_SRC" 2>/dev/null)" || {
+            echo "::error::Failed to read signing certificate from AAB with keytool."
+            exit 1
+          }
+          AAB_CERT_DIGESTS="$(printf '%s\n' "$AAB_CERT_OUT" | sed -nE 's/^[[:space:]]*SHA256:[[:space:]]*([0-9A-Fa-f:]+).*/\1/p' | tr -d ':' | tr '[:upper:]' '[:lower:]' | sort -u)"
+          if [ -z "$AAB_CERT_DIGESTS" ]; then
+            echo "::error::Could not extract certificate SHA-256 digest from AAB."
+            exit 1
+          fi
+          AAB_CERT_COUNT="$(printf '%s\n' "$AAB_CERT_DIGESTS" | wc -l | tr -d ' ')"
+          if [ "$AAB_CERT_COUNT" -ne 1 ]; then
+            echo "::error::Expected exactly 1 unique AAB signing certificate SHA-256 digest, found $AAB_CERT_COUNT."
+            exit 1
+          fi
+          AAB_CERT_SHA256="$AAB_CERT_DIGESTS"
+          if ! [[ "$AAB_CERT_SHA256" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::Extracted AAB signing certificate SHA-256 has invalid format: $AAB_CERT_SHA256"
+            exit 1
+          fi
+          if [ "$AAB_CERT_SHA256" != "$EXPECTED_UPLOAD_CERT_SHA256" ]; then
             echo "::error::AAB signing certificate SHA-256 ($AAB_CERT_SHA256) does not match expected upload certificate ($EXPECTED_UPLOAD_CERT_SHA256)."
             exit 1
           fi
-          echo "AAB signature verified (matches upload certificate SHA-256)."
+          echo "AAB signature verified (SHA-256 matches upload certificate: $AAB_CERT_SHA256)."
 
           # 3. Stage APK, AAB, and combined SHA256SUMS.txt
           STAGING_DIR="build-artifacts/PD-DEPTH-EFFECT-RELEASE"
