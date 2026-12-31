@@ -291,15 +291,33 @@ jobs:
           fi
           echo "APK signature verified (SHA-256 matches upload certificate: $APK_CERT_SHA256)."
 
-          # 2. Verify AAB signature independently via jarsigner and compare SHA-256 certificate digest
-          jarsigner -verify -strict "$AAB_SRC" > /dev/null || {
-            echo "::error::AAB signature verification failed (jarsigner -verify -strict)."
+          # 2. Verify AAB cryptographic signature independently via jarsigner (without -strict,
+          #    which rejects valid self-signed Android upload certificates lacking a CA chain)
+          #    and strictly verify single signer + SHA-256 certificate fingerprint.
+          AAB_VERIFY_OUT="$(jarsigner -verify "$AAB_SRC" 2>&1)" || {
+            echo "::error::AAB cryptographic signature verification failed (jarsigner -verify)."
+            printf '%s\n' "$AAB_VERIFY_OUT"
             exit 1
           }
+          if printf '%s\n' "$AAB_VERIFY_OUT" | grep -qiE 'jar is unsigned|SecurityException|invalid SHA'; then
+            echo "::error::AAB is unsigned or signature verification reported a security error."
+            printf '%s\n' "$AAB_VERIFY_OUT"
+            exit 1
+          fi
+          if ! printf '%s\n' "$AAB_VERIFY_OUT" | grep -qE '^jar verified\.'; then
+            echo "::error::AAB jarsigner output did not confirm 'jar verified.'."
+            printf '%s\n' "$AAB_VERIFY_OUT"
+            exit 1
+          fi
           AAB_CERT_OUT="$(keytool -printcert -jarfile "$AAB_SRC" 2>/dev/null)" || {
             echo "::error::Failed to read signing certificate from AAB with keytool."
             exit 1
           }
+          AAB_SIGNER_COUNT="$(printf '%s\n' "$AAB_CERT_OUT" | grep -cE '^Signer #[0-9]+:' || true)"
+          if [ "$AAB_SIGNER_COUNT" -ne 1 ]; then
+            echo "::error::Expected exactly 1 AAB signer block, found $AAB_SIGNER_COUNT."
+            exit 1
+          fi
           AAB_CERT_DIGESTS="$(printf '%s\n' "$AAB_CERT_OUT" | sed -nE 's/^[[:space:]]*SHA256:[[:space:]]*([0-9A-Fa-f:]+).*/\1/p' | tr -d ':' | tr '[:upper:]' '[:lower:]' | sort -u)"
           if [ -z "$AAB_CERT_DIGESTS" ]; then
             echo "::error::Could not extract certificate SHA-256 digest from AAB."
