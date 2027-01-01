@@ -9,15 +9,25 @@ import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.Home
@@ -30,28 +40,33 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.ui.components.PdSapphireBackdrop
 import com.example.ui.components.WallpaperCropDialog
 import com.example.ui.screens.CreateScreen
 import com.example.ui.screens.EffectsScreen
@@ -98,6 +113,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            val onlineState by viewModel.onlineState.collectAsStateWithLifecycle()
             val pendingCrop by viewModel.pendingCrop.collectAsStateWithLifecycle()
             val snackbarHostState = remember { SnackbarHostState() }
             var activeTab by remember { mutableStateOf(AppTab.HOME) }
@@ -133,6 +149,7 @@ class MainActivity : ComponentActivity() {
                 appearanceMode = uiState.config.appearanceMode,
             ) {
                 val cs = MaterialTheme.colorScheme
+                val isDark = cs.background.luminance() < 0.35f
                 val activeSub = subBackStack.lastOrNull()
 
                 pendingCrop?.let { cropReq ->
@@ -145,48 +162,75 @@ class MainActivity : ComponentActivity() {
                     )
                 }
 
-                Box(modifier = Modifier.fillMaxSize()) {
+                PdSapphireBackdrop(modifier = Modifier.fillMaxSize()) {
                     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                         val useRail = maxWidth >= 600.dp
 
                         Scaffold(
-                            containerColor = cs.background,
+                            containerColor = Color.Transparent,
                             contentWindowInsets = WindowInsets.safeDrawing,
                             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
                             bottomBar = {
                                 if (!useRail) {
-                                    Box {
-                                        HorizontalDivider(
-                                            thickness = 0.75.dp,
-                                            color = cs.outlineVariant,
-                                        )
-                                        NavigationBar(
-                                            containerColor = cs.surface,
-                                            tonalElevation = 0.dp,
-                                            windowInsets = WindowInsets.navigationBars,
+                                    Surface(
+                                        color = if (isDark) Color(0xFF061022).copy(alpha = 0.96f) else cs.surface,
+                                        tonalElevation = 0.dp,
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .windowInsetsPadding(WindowInsets.navigationBars),
                                         ) {
-                                            AppTab.entries.forEach { tab ->
-                                                val selected = activeSub == null && activeTab == tab
-                                                val label = stringResource(tab.labelRes)
-                                                NavigationBarItem(
-                                                    selected = selected,
-                                                    onClick = { selectTab(tab) },
-                                                    colors = NavigationBarItemDefaults.colors(
-                                                        selectedIconColor = cs.primary,
-                                                        selectedTextColor = cs.primary,
-                                                        indicatorColor = Color.Transparent,
-                                                        unselectedIconColor = cs.onSurfaceVariant,
-                                                        unselectedTextColor = cs.onSurfaceVariant,
-                                                    ),
-                                                    icon = {
+                                            HorizontalDivider(
+                                                thickness = 0.75.dp,
+                                                color = if (isDark) cs.primary.copy(alpha = 0.20f) else cs.outlineVariant,
+                                            )
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(64.dp),
+                                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                AppTab.entries.forEach { tab ->
+                                                    val selected = activeSub == null && activeTab == tab
+                                                    val label = stringResource(tab.labelRes)
+                                                    val tint = if (selected) cs.primary else cs.onSurfaceVariant
+                                                    Column(
+                                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                                        verticalArrangement = Arrangement.Center,
+                                                        modifier = Modifier
+                                                            .weight(1f)
+                                                            .minimumInteractiveComponentSize()
+                                                            .height(60.dp)
+                                                            .clip(RoundedCornerShape(14.dp))
+                                                            .clickable { selectTab(tab) }
+                                                            .testTag(tab.testTag),
+                                                    ) {
                                                         Icon(
                                                             imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
                                                             contentDescription = label,
+                                                            tint = tint,
+                                                            modifier = Modifier.size(23.dp),
                                                         )
-                                                    },
-                                                    label = { Text(label) },
-                                                    modifier = Modifier.testTag(tab.testTag),
-                                                )
+                                                        Spacer(modifier = Modifier.height(3.dp))
+                                                        Text(
+                                                            text = label,
+                                                            fontSize = 11.sp,
+                                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                                            color = tint,
+                                                            maxLines = 1,
+                                                        )
+                                                        Spacer(modifier = Modifier.height(3.dp))
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .width(if (selected) 26.dp else 0.dp)
+                                                                .height(3.dp)
+                                                                .clip(RoundedCornerShape(50))
+                                                                .background(if (selected) cs.primary else Color.Transparent),
+                                                        )
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -200,7 +244,7 @@ class MainActivity : ComponentActivity() {
                             ) {
                                 if (useRail) {
                                     NavigationRail(
-                                        containerColor = cs.surface,
+                                        containerColor = if (isDark) Color(0xFF061022).copy(alpha = 0.94f) else cs.surface,
                                         modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars),
                                     ) {
                                         AppTab.entries.forEach { tab ->
@@ -249,10 +293,12 @@ class MainActivity : ComponentActivity() {
                                         )
 
                                         AppSubScreen.FONTS -> FontsScreen(
-                                            selectedFont = uiState.config.clockFont,
+                                            config = uiState.config,
+                                            onSelectStyle = viewModel::applyClockStylePreset,
                                             onSelectFont = { font ->
                                                 viewModel.updateConfig(true) { it.copy(clockFont = font) }
                                             },
+                                            onUpdateConfig = { fn -> viewModel.updateConfig(true, fn) },
                                             onNavigateBack = ::popSubScreen,
                                         )
 
@@ -287,6 +333,7 @@ class MainActivity : ComponentActivity() {
                                                 projects = uiState.projects,
                                                 selectedWallpaperId = uiState.config.selectedWallpaperId,
                                                 favoriteWallpaperIds = uiState.config.favoriteWallpaperIds,
+                                                onlineState = onlineState,
                                                 onToggleFavorite = viewModel::toggleFavoriteWallpaper,
                                                 onSelectWallpaper = { wp ->
                                                     viewModel.selectWallpaper(wp)
@@ -307,6 +354,11 @@ class MainActivity : ComponentActivity() {
                                                     viewModel.openProject(proj)
                                                     viewModel.launchTestLockScreen(this@MainActivity)
                                                 },
+                                                onSelectOnlineCategory = viewModel::selectOnlineCategory,
+                                                onSearchOnline = viewModel::searchOnlineWallpapers,
+                                                onLoadOnline = viewModel::loadOnlineWallpapers,
+                                                onDownloadOnline = viewModel::downloadAndOptionallyApplyOnline,
+                                                onShowMessage = viewModel::emitMessage,
                                             )
 
                                             AppTab.CUSTOMIZE -> CreateScreen(
@@ -314,6 +366,7 @@ class MainActivity : ComponentActivity() {
                                                 onNavigateBack = { selectTab(AppTab.HOME) },
                                                 onOpenFonts = { openSubScreen(AppSubScreen.FONTS) },
                                                 onUpdateConfig = { record, fn -> viewModel.updateConfig(record, fn) },
+                                                onApplyStylePreset = viewModel::applyClockStylePreset,
                                                 onOverlapChanged = viewModel::updateOverlapMetrics,
                                                 onUndo = viewModel::undoConfig,
                                                 onRedo = viewModel::redoConfig,
@@ -336,14 +389,17 @@ class MainActivity : ComponentActivity() {
                                                 config = uiState.config,
                                                 lockScreenStatus = uiState.lockScreenStatus,
                                                 cacheSizeBytes = uiState.cacheSizeBytes,
+                                                onNavigateBack = { selectTab(AppTab.HOME) },
                                                 onOpenActivation = { openSubScreen(AppSubScreen.ACTIVATION) },
                                                 onTestLockScreen = { viewModel.launchTestLockScreen(this@MainActivity) },
                                                 onOpenTheme = { openSubScreen(AppSubScreen.THEME) },
                                                 onOpenFonts = { openSubScreen(AppSubScreen.FONTS) },
+                                                onOpenLibrary = { selectTab(AppTab.BACKGROUNDS) },
                                                 onOpenCustomize = { selectTab(AppTab.CUSTOMIZE) },
                                                 onUpdateConfig = { fn -> viewModel.updateConfig(false, fn) },
                                                 onClearCache = viewModel::clearDepthCache,
                                                 onResetSettings = viewModel::resetVisualSettings,
+                                                onShowMessage = viewModel::emitMessage,
                                             )
                                         }
                                     }

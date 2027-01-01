@@ -5,7 +5,6 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +32,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Security
@@ -71,6 +71,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.data.model.DepthConfig
 import com.example.system.LockScreenPermissions
 import com.example.system.LockScreenStatusSnapshot
+import com.example.ui.components.PdGlowingCard
+import com.example.ui.components.PdGlowingIconTile
 import com.example.ui.theme.EmeraldStatus
 
 private enum class PendingPermissionDisclosure {
@@ -96,8 +98,8 @@ fun LockScreenActivationScreen(
     val context = LocalContext.current
     val cs = MaterialTheme.colorScheme
     val lifecycleOwner = LocalLifecycleOwner.current
+    val manufacturer = remember { LockScreenPermissions.manufacturerLabel() }
 
-    // Re-check genuine Android permissions every time user returns from system Settings.
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -134,7 +136,7 @@ fun LockScreenActivationScreen(
         val (title, body, confirmLabel, tag) = when (kind) {
             PendingPermissionDisclosure.OVERLAY -> DisclosureCopy(
                 title = "Display Over Other Apps",
-                body = "PD Depth Effect requests Overlay access solely so Android 10 and newer allow your custom 3D Depth Lock Screen to appear when you press the Power button.\n\nIt never draws deceptive pop-ups, never covers system security dialogs, and never replaces your real Android PIN, pattern, password, or fingerprint lock. You can disable this anytime in system Settings.",
+                body = "PD Depth Effect requests Overlay access solely so modern Android versions allow your custom 3D Depth Lock Screen to appear when you wake the display.\n\nIt never draws deceptive pop-ups, never covers incoming calls or system security dialogs, and never replaces your real Android PIN, pattern, password, or biometric lock. You can disable this anytime in system Settings.",
                 confirmLabel = "Accept & Continue",
                 testTag = "disclosure_overlay_accept",
             )
@@ -145,8 +147,8 @@ fun LockScreenActivationScreen(
                 testTag = "disclosure_notif_accept",
             )
             PendingPermissionDisclosure.READ_PHONE_STATE -> DisclosureCopy(
-                title = "Optional SIM Carrier Name Access",
-                body = "PD Depth Effect optionally uses Phone State permission solely to read your active Single or Dual SIM carrier names (e.g., for slot 1 and slot 2 status indicators) on the lock screen bar.\n\nIt never reads phone numbers, call logs, IMEI, IMSI, or contacts, and never transmits carrier data off your device. If you decline, single-SIM carrier fallback may still work without this permission.",
+                title = "Optional Phone & SIM Access",
+                body = "PD Depth Effect optionally uses Phone State permission to read active Single or Dual SIM carrier names and ensure incoming calls immediately suppress the custom lock screen.\n\nIt never reads phone numbers, call logs, IMEI, IMSI, or contacts, and never transmits data off your device.",
                 confirmLabel = "Accept & Continue",
                 testTag = "disclosure_phone_accept",
             )
@@ -203,7 +205,7 @@ fun LockScreenActivationScreen(
                 onClick = onNavigateBack,
                 modifier = Modifier.testTag("activation_back_button"),
             ) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = cs.primary)
             }
             Text(
                 text = "Lock Screen Activation",
@@ -220,10 +222,9 @@ fun LockScreenActivationScreen(
         ) {
             // ── Primary Enable / Activation Status Card ────────────────────────
             item {
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = cs.surface,
-                    border = BorderStroke(1.dp, if (status.screenWakeReady) EmeraldStatus.copy(alpha = 0.5f) else cs.outlineVariant),
+                PdGlowingCard(
+                    cornerRadius = 20.dp,
+                    borderColor = if (status.screenWakeReady) EmeraldStatus.copy(alpha = 0.55f) else null,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -236,20 +237,12 @@ fun LockScreenActivationScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.weight(1f).padding(end = 10.dp),
                             ) {
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier
-                                        .size(44.dp)
-                                        .clip(CircleShape)
-                                        .background(statusColor.copy(alpha = 0.16f)),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Lock,
-                                        contentDescription = null,
-                                        tint = statusColor,
-                                        modifier = Modifier.size(22.dp),
-                                    )
-                                }
+                                PdGlowingIconTile(
+                                    icon = Icons.Rounded.Lock,
+                                    tint = statusColor,
+                                    size = 44.dp,
+                                    cornerRadius = 22.dp,
+                                )
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column {
                                     Text(
@@ -278,26 +271,72 @@ fun LockScreenActivationScreen(
                             )
                         }
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                            Button(
-                                onClick = onTestLockScreen,
-                                shape = RoundedCornerShape(50),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(48.dp)
-                                    .testTag("activation_test_lock_button"),
-                            ) {
-                                Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Test Lock Screen", fontWeight = FontWeight.SemiBold)
-                            }
+                        Button(
+                            onClick = onTestLockScreen,
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("activation_test_lock_button"),
+                        ) {
+                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Test Lock Screen", fontWeight = FontWeight.SemiBold)
                         }
 
                         Text(
-                            text = "${status.androidVersionLabel}${if (status.isSamsungDevice) " · Samsung One UI" else ""}",
+                            text = "${status.androidVersionLabel} · $manufacturer",
                             style = MaterialTheme.typography.labelSmall,
                             color = cs.onSurfaceVariant,
                         )
+                    }
+                }
+            }
+
+            // ── Foreground Service Notification Optimization Card ──────────────
+            item {
+                PdGlowingCard(
+                    cornerRadius = 18.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(Icons.Rounded.NotificationsOff, contentDescription = null, tint = cs.primary, modifier = Modifier.size(18.dp))
+                            Text(
+                                text = "Persistent Listener Notification",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = cs.onSurface,
+                            )
+                        }
+                        Text(
+                            text = "Android requires a lightweight foreground-service notification while screen-wake detection is active. PD Depth Effect configures it at minimum silent priority so it stays out of your way.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = cs.onSurfaceVariant,
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                openIntent(
+                                    LockScreenPermissions.buildServiceChannelSettingsIntent(context),
+                                    "Unable to open notification channel settings.",
+                                )
+                            },
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("activation_minimize_notification_button"),
+                        ) {
+                            Icon(Icons.Rounded.Settings, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Minimize or Manage Notification")
+                        }
                     }
                 }
             }
@@ -318,7 +357,7 @@ fun LockScreenActivationScreen(
                         icon = Icons.Rounded.Layers,
                         title = "Display Over Other Apps (Overlay)",
                         subtitle = if (status.overlayGranted) {
-                            "Granted — allows wake launch on Android 10+"
+                            "Granted — allows wake launch across modern Android versions"
                         } else if (status.needsOverlayForBal) {
                             "Required on Android 10+ so the lock screen appears on Power wake"
                         } else {
@@ -345,7 +384,7 @@ fun LockScreenActivationScreen(
                         subtitle = if (status.notificationAccessGranted) {
                             "Granted — real notifications & dismissal active"
                         } else {
-                            "Required to preview and dismiss real app notifications on the lock screen"
+                            "Optional — enable to preview and dismiss real app notifications on the lock screen"
                         },
                         isOk = status.notificationAccessGranted,
                         actionLabel = if (status.notificationAccessGranted) "Manage" else "Enable",
@@ -366,9 +405,9 @@ fun LockScreenActivationScreen(
                         icon = Icons.Rounded.BatterySaver,
                         title = "Background & Battery Optimization",
                         subtitle = if (status.batteryOptimizationIgnored) {
-                            "Unrestricted — better wake reliability after sleep"
+                            "Unrestricted — better wake reliability during deep sleep"
                         } else {
-                            "Optimized — Android/Samsung may stop the wake listener in sleep"
+                            "Optimized — Android or OEM power savers may stop the listener while idle"
                         },
                         isOk = status.batteryOptimizationIgnored,
                         actionLabel = if (status.batteryOptimizationIgnored) "Manage" else "Allow",
@@ -383,11 +422,11 @@ fun LockScreenActivationScreen(
 
                     PermissionStatusCard(
                         icon = Icons.Rounded.SimCard,
-                        title = "SIM Carrier Names (Optional)",
+                        title = "Phone State & SIM Carrier Names",
                         subtitle = if (status.readPhoneStateGranted) {
-                            "Granted — displays real Single or Dual SIM carrier names only (never phone numbers)"
+                            "Granted — enhances call detection & Dual SIM carrier labels"
                         } else {
-                            "Optional — grant to show Dual SIM carrier names & 1/2 signal slots in the status bar"
+                            "Optional — audio call-safety works without this; grant for Dual SIM carrier labels"
                         },
                         isOk = status.readPhoneStateGranted,
                         actionLabel = if (status.readPhoneStateGranted) "Manage" else "Allow",
@@ -409,9 +448,9 @@ fun LockScreenActivationScreen(
                             icon = Icons.Rounded.Info,
                             title = "Service Status Notification",
                             subtitle = if (status.postNotificationsGranted) {
-                                "Allowed — persistent wake-service status notification visible"
+                                "Allowed — silent minimum-priority listener notification active"
                             } else {
-                                "Recommended on Android 13+ for foreground service status"
+                                "Optional on Android 13+ — manage notification channel preferences"
                             },
                             isOk = status.postNotificationsGranted,
                             actionLabel = if (status.postNotificationsGranted) "Manage" else "Allow",
@@ -448,7 +487,7 @@ fun LockScreenActivationScreen(
                         subtitle = when {
                             status.screenWakeReady -> "Ready to display when screen wakes"
                             !config.lockScreenEnabled -> "Lock screen currently disabled"
-                            status.needsOverlayForBal && !status.overlayGranted -> "Blocked by Android 10+ — grant Overlay permission"
+                            status.needsOverlayForBal && !status.overlayGranted -> "Waiting for Overlay permission on Android 10+"
                             else -> "Waiting for listener service"
                         },
                         isOk = status.screenWakeReady,
@@ -458,7 +497,7 @@ fun LockScreenActivationScreen(
                         icon = Icons.Rounded.Lock,
                         title = "System Keyguard Security",
                         subtitle = if (status.isKeyguardSecure) {
-                            "Secure lock active — Android/Samsung PIN, pattern, password or fingerprint stays intact"
+                            "Secure lock active — your Android PIN, pattern, password or biometric stays intact"
                         } else {
                             "No secure device lock set — swipe dismisses straight to home"
                         },
@@ -521,43 +560,38 @@ fun LockScreenActivationScreen(
                     )
                     ToggleRow(
                         title = "Torch & Camera Shortcuts",
-                        subtitle = "iPhone-style translucent quick buttons on the lock screen",
+                        subtitle = "Translucent circular quick buttons on the lock screen",
                         checked = config.showLockScreenShortcuts,
                         onCheckedChange = { v -> onUpdateConfig { it.copy(showLockScreenShortcuts = v) } },
                     )
                 }
             }
 
-            // ── Honest Android 10 & Samsung Galaxy S9+ Guide ───────────────────
+            // ── Universal Android Compatibility Guide ──────────────────────────
             item {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = cs.surfaceVariant.copy(alpha = 0.55f),
-                    border = BorderStroke(1.dp, cs.outlineVariant),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
+                PdGlowingCard(cornerRadius = 18.dp, modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = Color(0xFFF59E0B), modifier = Modifier.size(18.dp))
                             Text(
-                                text = "Android 10 & Samsung Galaxy S9+ Notes",
+                                text = "Universal Android Compatibility",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = cs.onSurface,
                             )
                         }
                         Text(
-                            text = "1. Android does not allow any third-party app to replace or bypass the secure system Keyguard (PIN, pattern, password, or fingerprint). Swiping up on PD Depth Effect safely hands off to your real Samsung lock authentication.",
+                            text = "1. Android keeps your secure Keyguard (PIN, pattern, password, or biometric) protected. Swiping up on PD Depth Effect safely hands off to your real device unlock.",
                             style = MaterialTheme.typography.bodySmall,
                             color = cs.onSurfaceVariant,
                         )
                         Text(
-                            text = "2. Android 10 blocks background screen-wake launches unless \"Display over other apps\" is granted above.",
+                            text = "2. Incoming and active phone calls automatically suppress the custom lock screen so call screens remain fully visible.",
                             style = MaterialTheme.typography.bodySmall,
                             color = cs.onSurfaceVariant,
                         )
                         Text(
-                            text = "3. On Samsung One UI (Galaxy S9+), open Device Care → Battery → App power management → Never sleeping apps and add PD Depth Effect so the wake listener isn't killed overnight.",
+                            text = "3. On Android devices with strict background management (such as Pixel, One UI, MIUI/HyperOS, ColorOS, or OxygenOS), set Battery usage to Unrestricted / Never sleeping for reliable wake activation.",
                             style = MaterialTheme.typography.bodySmall,
                             color = cs.onSurfaceVariant,
                         )
@@ -594,10 +628,8 @@ private fun PermissionStatusCard(
 ) {
     val cs = MaterialTheme.colorScheme
     val stateColor = if (isOk) EmeraldStatus else Color(0xFFF59E0B)
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = cs.surface,
-        border = BorderStroke(1.dp, cs.outlineVariant),
+    PdGlowingCard(
+        cornerRadius = 16.dp,
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onAction)
@@ -607,15 +639,7 @@ private fun PermissionStatusCard(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
         ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(stateColor.copy(alpha = 0.14f)),
-            ) {
-                Icon(icon, contentDescription = null, tint = stateColor, modifier = Modifier.size(20.dp))
-            }
+            PdGlowingIconTile(icon = icon, tint = stateColor, size = 38.dp, cornerRadius = 19.dp, iconSize = 19.dp)
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, color = cs.onSurface)
@@ -656,10 +680,8 @@ private fun ReadOnlyStatusRow(
 ) {
     val cs = MaterialTheme.colorScheme
     val stateColor = if (isOk) EmeraldStatus else cs.onSurfaceVariant
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = cs.surface,
-        border = BorderStroke(1.dp, cs.outlineVariant),
+    PdGlowingCard(
+        cornerRadius = 16.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(

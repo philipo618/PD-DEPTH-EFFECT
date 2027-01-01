@@ -81,6 +81,7 @@ enum class PreviewEditTarget(val label: String) {
     BACKGROUND("BG"),
     FOREGROUND("Subject"),
     CLOCK("Clock"),
+    CAPTION("Caption"),
 }
 
 /**
@@ -285,6 +286,7 @@ fun DepthSceneCanvas(
     val latestOverlapCallback by rememberUpdatedState(onOverlapChanged)
 
     var lastClockBounds by remember { mutableStateOf(RectF()) }
+    var lastCaptionBounds by remember { mutableStateOf(RectF()) }
     var lastFrameSize by remember { mutableStateOf(Pair(0f, 0f)) }
 
     // Off-main-thread overlap computation matching the exact inverse foreground Matrix
@@ -363,7 +365,16 @@ fun DepthSceneCanvas(
                                             it.copy(subjectScale = 1f, subjectOffsetX = 0f, subjectOffsetY = 0f, subjectRotationDeg = 0f)
                                         }
                                         PreviewEditTarget.CLOCK -> updater(true) {
-                                            it.copy(clockOffsetX = 0f, clockOffsetY = 0f, clockSizeSp = 112f, clockWidthScale = 1f, clockHeightScale = 1f)
+                                            it.copy(
+                                                clockOffsetX = 0f,
+                                                clockOffsetY = 0f,
+                                                clockSizeSp = it.clockStyle.defaultSizeSp,
+                                                clockWidthScale = it.clockStyle.defaultWidthScale,
+                                                clockHeightScale = it.clockStyle.defaultHeightScale,
+                                            )
+                                        }
+                                        PreviewEditTarget.CAPTION -> updater(true) {
+                                            it.copy(captionConfig = it.captionConfig.copy(offsetX = 0.06f, offsetY = 0.72f))
                                         }
                                         null -> Unit
                                     }
@@ -399,6 +410,16 @@ fun DepthSceneCanvas(
                                             clockSizeSp = (cur.clockSizeSp * zoom).coerceIn(56f, 180f),
                                             clockOffsetX = (cur.clockOffsetX + dx).coerceIn(-0.40f, 0.40f),
                                             clockOffsetY = (cur.clockOffsetY + dy).coerceIn(-0.12f, 0.65f),
+                                        )
+                                    }
+                                    PreviewEditTarget.CAPTION -> updater(false) { cur ->
+                                        val cc = cur.captionConfig
+                                        cur.copy(
+                                            captionConfig = cc.copy(
+                                                offsetX = (cc.offsetX + dx).coerceIn(0.04f, 0.86f),
+                                                offsetY = (cc.offsetY + dy).coerceIn(0.08f, 0.88f),
+                                                textSizeSp = (cc.textSizeSp * zoom).coerceIn(10f, 28f),
+                                            )
                                         )
                                     }
                                     null -> Unit
@@ -514,16 +535,25 @@ fun DepthSceneCanvas(
             }
         }
 
-        // Optional personal caption tag drawn identically to export
-        if (config.showCaptionTag && config.captionText.isNotBlank()) {
+        // Optional customizable multi-field caption tag drawn identically to export
+        if (config.captionConfig.hasVisibleContent()) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 drawIntoCanvas { canvas ->
-                    DepthCompositionEngine.drawCaptionChip(
+                    val cBounds = DepthCompositionEngine.drawCaptionTag(
                         canvas = canvas.nativeCanvas,
+                        context = context,
                         config = latestConfig,
                         outW = size.width,
                         outH = size.height,
                     )
+                    if (
+                        abs(cBounds.left - lastCaptionBounds.left) > 1f ||
+                        abs(cBounds.top - lastCaptionBounds.top) > 1f ||
+                        abs(cBounds.right - lastCaptionBounds.right) > 1f ||
+                        abs(cBounds.bottom - lastCaptionBounds.bottom) > 1f
+                    ) {
+                        lastCaptionBounds = RectF(cBounds)
+                    }
                 }
             }
         }
@@ -579,6 +609,24 @@ fun DepthSceneCanvas(
                             (lastClockBounds.height() + pad * 2f).coerceAtMost(size.height - 4f),
                         ),
                         cornerRadius = CornerRadius(10f, 10f),
+                        style = guideStroke,
+                    )
+                }
+
+                // Highlight caption tag zone when actively dragging it
+                if (editTarget == PreviewEditTarget.CAPTION && lastCaptionBounds.width() > 4f && lastCaptionBounds.height() > 4f) {
+                    val pad = 4f
+                    drawRoundRect(
+                        color = Color(0xCC38BDF8),
+                        topLeft = Offset(
+                            (lastCaptionBounds.left - pad).coerceAtLeast(2f),
+                            (lastCaptionBounds.top - pad).coerceAtLeast(2f),
+                        ),
+                        size = Size(
+                            (lastCaptionBounds.width() + pad * 2f).coerceAtMost(size.width - 4f),
+                            (lastCaptionBounds.height() + pad * 2f).coerceAtMost(size.height - 4f),
+                        ),
+                        cornerRadius = CornerRadius(12f, 12f),
                         style = guideStroke,
                     )
                 }

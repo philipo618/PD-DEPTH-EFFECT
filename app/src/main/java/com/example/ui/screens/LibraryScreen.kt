@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -27,37 +28,47 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Crop
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -67,8 +78,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -76,7 +89,13 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.model.DepthProject
 import com.example.data.model.WallpaperItem
+import com.example.data.wallpaper.OnlineWallpaperCategory
+import com.example.data.wallpaper.OnlineWallpaperItem
+import com.example.data.wallpaper.OnlineWallpaperRepository
+import com.example.ui.components.PdGlowingCard
+import com.example.ui.theme.ElectricBlue
 import com.example.ui.theme.PdCrimson
+import com.example.ui.viewmodel.OnlineDiscoveryState
 import java.io.File
 
 private enum class GalleryFilter(val label: String) {
@@ -92,6 +111,7 @@ fun LibraryScreen(
     projects: List<DepthProject>,
     selectedWallpaperId: String,
     favoriteWallpaperIds: Set<String>,
+    onlineState: OnlineDiscoveryState,
     onToggleFavorite: (String) -> Unit,
     onSelectWallpaper: (WallpaperItem) -> Unit,
     onImportPhotoUri: (Uri) -> Unit,
@@ -103,14 +123,29 @@ fun LibraryScreen(
     onDuplicateProject: (DepthProject) -> Unit,
     onDeleteProject: (DepthProject) -> Unit,
     onPreviewAndApplyProject: (DepthProject) -> Unit,
+    onSelectOnlineCategory: (OnlineWallpaperCategory) -> Unit,
+    onSearchOnline: (String) -> Unit,
+    onLoadOnline: (Boolean) -> Unit,
+    onDownloadOnline: (OnlineWallpaperItem, Boolean) -> Unit,
+    onShowMessage: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val cs = MaterialTheme.colorScheme
+    var sectionTab by remember { mutableIntStateOf(0) } // 0 = Local & Saved, 1 = Online Discover
     var activeFilter by remember { mutableStateOf(GalleryFilter.ALL) }
     var searchOpen by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
+    var onlineSearchInput by remember { mutableStateOf(onlineState.query) }
     var showOverflowMenu by remember { mutableStateOf(false) }
     var showCreateChooser by remember { mutableStateOf(false) }
+    var previewOnlineItem by remember { mutableStateOf<OnlineWallpaperItem?>(null) }
+
+    LaunchedEffect(sectionTab) {
+        if (sectionTab == 1 && onlineState.items.isEmpty() && !onlineState.isLoading && !onlineState.isOffline) {
+            onLoadOnline(true)
+        }
+    }
 
     val openDocLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
@@ -141,6 +176,71 @@ fun LibraryScreen(
         else projects.filter { it.name.contains(searchQuery, ignoreCase = true) }
     }
 
+    previewOnlineItem?.let { item ->
+        val progress = onlineState.downloadingIds[item.id]
+        AlertDialog(
+            onDismissRequest = { previewOnlineItem = null },
+            title = { Text(item.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    AsyncImage(
+                        model = item.thumbUrl,
+                        contentDescription = item.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(220.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(cs.surfaceVariant),
+                    )
+                    Text(
+                        text = "${item.widthPx} × ${item.heightPx} px",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = ElectricBlue,
+                    )
+                    Text(
+                        text = item.attributionLine,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant,
+                    )
+                    if (progress != null) {
+                        LinearProgressIndicator(
+                            progress = { progress },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = progress == null,
+                    onClick = {
+                        onDownloadOnline(item, true)
+                        previewOnlineItem = null
+                    },
+                    modifier = Modifier.testTag("online_dialog_apply"),
+                ) {
+                    Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Download & Apply")
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(
+                        enabled = progress == null,
+                        onClick = {
+                            onDownloadOnline(item, false)
+                            previewOnlineItem = null
+                        },
+                    ) { Text("Save") }
+                    TextButton(onClick = { previewOnlineItem = null }) { Text("Close") }
+                }
+            },
+        )
+    }
+
     if (showCreateChooser) {
         AlertDialog(
             onDismissRequest = { showCreateChooser = false },
@@ -148,7 +248,7 @@ fun LibraryScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "Choose a portrait photo from your gallery or capture a new shot for the lock screen depth effect.",
+                        "Choose a portrait photo from your gallery or capture a new shot. Original image quality is preserved for cropping and depth extraction.",
                         style = MaterialTheme.typography.bodySmall,
                         color = cs.onSurfaceVariant,
                     )
@@ -185,20 +285,20 @@ fun LibraryScreen(
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        // ── Header Bar matching Reference Panel 2 ──────────────────────────────
+        // Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 6.dp, top = 10.dp, bottom = 4.dp),
+                .padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            if (searchOpen) {
+            if (searchOpen && sectionTab == 0) {
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
                     singleLine = true,
-                    placeholder = { Text("Search backgrounds…") },
+                    placeholder = { Text("Search local backgrounds…") },
                     trailingIcon = {
                         IconButton(onClick = {
                             searchQuery = ""
@@ -213,13 +313,15 @@ fun LibraryScreen(
             } else {
                 Text(
                     text = "Backgrounds",
-                    style = MaterialTheme.typography.headlineLarge,
+                    style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = cs.onBackground,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = { searchOpen = true }, modifier = Modifier.testTag("library_search_button")) {
-                    Icon(Icons.Rounded.Search, contentDescription = "Search backgrounds")
+                if (sectionTab == 0) {
+                    IconButton(onClick = { searchOpen = true }, modifier = Modifier.testTag("library_search_button")) {
+                        Icon(Icons.Rounded.Search, contentDescription = "Search backgrounds")
+                    }
                 }
             }
             Box {
@@ -258,137 +360,418 @@ fun LibraryScreen(
             }
         }
 
-        // ── Pill Filter Chips: All / Depth / Scene / Favorites ─────────────────
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 6.dp),
+        PrimaryTabRow(
+            selectedTabIndex = sectionTab,
+            containerColor = Color.Transparent,
         ) {
-            GalleryFilter.entries.forEach { filter ->
-                val selected = activeFilter == filter
-                FilterChip(
-                    selected = selected,
-                    onClick = { activeFilter = filter },
-                    shape = RoundedCornerShape(50),
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = cs.primary,
-                        selectedLabelColor = cs.onPrimary,
-                    ),
-                    border = FilterChipDefaults.filterChipBorder(
-                        enabled = true,
-                        selected = selected,
-                        borderColor = cs.outlineVariant,
-                    ),
-                    label = { Text(filter.label, fontWeight = FontWeight.Medium) },
-                    modifier = Modifier.testTag("gallery_filter_${filter.name.lowercase()}"),
-                )
-            }
+            Tab(
+                selected = sectionTab == 0,
+                onClick = { sectionTab = 0 },
+                text = { Text("Local & Saved", fontWeight = FontWeight.SemiBold) },
+                modifier = Modifier.testTag("library_tab_local"),
+            )
+            Tab(
+                selected = sectionTab == 1,
+                onClick = { sectionTab = 1 },
+                text = { Text("Online Discover", fontWeight = FontWeight.SemiBold) },
+                modifier = Modifier.testTag("library_tab_online"),
+            )
         }
 
-        // ── Main Content Grid ──────────────────────────────────────────────────
-        LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-        ) {
-            if (filteredWallpapers.isEmpty()) {
-                item {
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = cs.surface,
-                        border = BorderStroke(1.dp, cs.outlineVariant),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.padding(28.dp),
-                        ) {
-                            Icon(
-                                imageVector = if (activeFilter == GalleryFilter.FAVORITES) Icons.Rounded.FavoriteBorder else Icons.Rounded.Wallpaper,
-                                contentDescription = null,
-                                tint = cs.primary,
-                                modifier = Modifier.size(32.dp),
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = if (activeFilter == GalleryFilter.FAVORITES) "No favorites yet" else "No matching backgrounds",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = cs.onSurface,
-                            )
-                            Text(
-                                text = if (activeFilter == GalleryFilter.FAVORITES) "Tap the heart icon on any background to save it here."
-                                else "Try a different filter or add your own photo.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = cs.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-            } else {
-                items(filteredWallpapers.chunked(2)) { pair ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                        pair.forEach { wp ->
-                            WallpaperTile(
-                                item = wp,
-                                selected = wp.id == selectedWallpaperId,
-                                isFavorite = wp.id in favoriteWallpaperIds,
-                                onToggleFavorite = { onToggleFavorite(wp.id) },
-                                onSelect = { onSelectWallpaper(wp) },
-                                onDelete = { onDeleteCustomWallpaper(wp) },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        if (pair.size == 1) {
-                            Spacer(modifier = Modifier.weight(1f))
-                        }
-                    }
-                }
-            }
-
-            if (activeFilter == GalleryFilter.ALL && filteredProjects.isNotEmpty()) {
-                item {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Saved Lock Styles (${filteredProjects.size})",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = cs.onBackground,
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        items(filteredProjects, key = { it.id }) { proj ->
-                            SavedProjectCard(
-                                project = proj,
-                                onPreview = { onPreviewAndApplyProject(proj) },
-                                onEdit = { onOpenProject(proj) },
-                                onDuplicate = { onDuplicateProject(proj) },
-                                onDelete = { onDeleteProject(proj) },
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // ── Prominent Pill "+ Create New" Action Button ────────────────────────
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-        ) {
-            Button(
-                onClick = { showCreateChooser = true },
-                shape = RoundedCornerShape(50),
+        if (sectionTab == 0) {
+            // Local Filter Chips
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp)
-                    .testTag("library_import_button"),
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
             ) {
-                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Add Photo", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                GalleryFilter.entries.forEach { filter ->
+                    val selected = activeFilter == filter
+                    FilterChip(
+                        selected = selected,
+                        onClick = { activeFilter = filter },
+                        shape = RoundedCornerShape(50),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = cs.primary,
+                            selectedLabelColor = cs.onPrimary,
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = selected,
+                            borderColor = cs.outlineVariant,
+                        ),
+                        label = { Text(filter.label, fontWeight = FontWeight.Medium) },
+                        modifier = Modifier.testTag("gallery_filter_${filter.name.lowercase()}"),
+                    )
+                }
+            }
+
+            LazyColumn(
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            ) {
+                if (filteredWallpapers.isEmpty()) {
+                    item {
+                        PdGlowingCard(cornerRadius = 18.dp, modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.padding(28.dp),
+                            ) {
+                                Icon(
+                                    imageVector = if (activeFilter == GalleryFilter.FAVORITES) Icons.Rounded.FavoriteBorder else Icons.Rounded.Wallpaper,
+                                    contentDescription = null,
+                                    tint = cs.primary,
+                                    modifier = Modifier.size(32.dp),
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = if (activeFilter == GalleryFilter.FAVORITES) "No favorites yet" else "No matching backgrounds",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = cs.onSurface,
+                                )
+                                Text(
+                                    text = if (activeFilter == GalleryFilter.FAVORITES) "Tap the heart icon on any background to save it here."
+                                    else "Try a different filter or add your own photo.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = cs.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    items(filteredWallpapers.chunked(2)) { pair ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                            pair.forEach { wp ->
+                                WallpaperTile(
+                                    item = wp,
+                                    selected = wp.id == selectedWallpaperId,
+                                    isFavorite = wp.id in favoriteWallpaperIds,
+                                    onToggleFavorite = { onToggleFavorite(wp.id) },
+                                    onSelect = { onSelectWallpaper(wp) },
+                                    onDelete = { onDeleteCustomWallpaper(wp) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+
+                if (activeFilter == GalleryFilter.ALL && filteredProjects.isNotEmpty()) {
+                    item {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Saved Lock Styles (${filteredProjects.size})",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = cs.onBackground,
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            items(filteredProjects, key = { it.id }) { proj ->
+                                SavedProjectCard(
+                                    project = proj,
+                                    onPreview = { onPreviewAndApplyProject(proj) },
+                                    onEdit = { onOpenProject(proj) },
+                                    onDuplicate = { onDuplicateProject(proj) },
+                                    onDelete = { onDeleteProject(proj) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+            ) {
+                Button(
+                    onClick = { showCreateChooser = true },
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .testTag("library_import_button"),
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Add Photo", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                }
+            }
+        } else {
+            // ── Online Discover Tab (Wikimedia Commons API + Pinterest Deep Link) ──
+            Column(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                ) {
+                    OutlinedTextField(
+                        value = onlineSearchInput,
+                        onValueChange = { onlineSearchInput = it },
+                        singleLine = true,
+                        placeholder = { Text("Search online wallpapers…") },
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier.weight(1f).testTag("online_search_input"),
+                    )
+                    Button(
+                        onClick = { onSearchOnline(onlineSearchInput) },
+                        enabled = !onlineState.isLoading,
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier.height(50.dp).testTag("online_search_button"),
+                    ) {
+                        Icon(Icons.Rounded.Search, contentDescription = "Search online")
+                    }
+                }
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 2.dp),
+                ) {
+                    OnlineWallpaperCategory.entries.forEach { cat ->
+                        val active = onlineState.selectedCategory == cat && onlineState.query.isBlank()
+                        FilterChip(
+                            selected = active,
+                            onClick = {
+                                onlineSearchInput = ""
+                                onSelectOnlineCategory(cat)
+                            },
+                            shape = RoundedCornerShape(50),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = cs.primary,
+                                selectedLabelColor = cs.onPrimary,
+                            ),
+                            label = { Text(cat.label, fontSize = 12.sp) },
+                            modifier = Modifier.testTag("online_cat_${cat.name.lowercase()}"),
+                        )
+                    }
+                }
+
+                // Official external Pinterest explore link (no scraping)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                ) {
+                    Text(
+                        text = "Wikimedia Commons (CC)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = cs.onSurfaceVariant,
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            val q = onlineSearchInput.ifBlank { onlineState.selectedCategory.label }
+                            val url = OnlineWallpaperRepository.buildPinterestExploreUrl(q)
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            runCatching { context.startActivity(intent) }
+                                .onFailure { onShowMessage("No browser available to open Pinterest.") }
+                        },
+                        shape = RoundedCornerShape(50),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.minimumInteractiveComponentSize().testTag("online_pinterest_button"),
+                    ) {
+                        Text("Explore on Pinterest", fontSize = 11.sp)
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(13.dp))
+                    }
+                }
+
+                LazyColumn(
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                ) {
+                    when {
+                        onlineState.isLoading -> {
+                            item {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
+                                ) {
+                                    CircularProgressIndicator(color = ElectricBlue)
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Text("Loading online wallpapers…", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                                }
+                            }
+                        }
+                        onlineState.isOffline -> {
+                            item {
+                                PdGlowingCard(cornerRadius = 18.dp, modifier = Modifier.fillMaxWidth()) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.padding(24.dp),
+                                    ) {
+                                        Icon(Icons.Rounded.CloudOff, contentDescription = null, tint = Color(0xFFF59E0B), modifier = Modifier.size(34.dp))
+                                        Text("No Internet Connection", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                        Text(
+                                            "Connect to Wi-Fi or mobile data to browse online wallpapers, or use your local library anytime.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = cs.onSurfaceVariant,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                        Button(onClick = { onLoadOnline(true) }, shape = RoundedCornerShape(50)) {
+                                            Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("Retry")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        onlineState.errorMessage != null -> {
+                            item {
+                                PdGlowingCard(cornerRadius = 18.dp, modifier = Modifier.fillMaxWidth()) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.padding(24.dp),
+                                    ) {
+                                        Text("Could not load wallpapers", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                        Text(
+                                            onlineState.errorMessage,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = cs.onSurfaceVariant,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                        Button(onClick = { onLoadOnline(true) }, shape = RoundedCornerShape(50)) {
+                                            Text("Retry")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        onlineState.items.isEmpty() -> {
+                            item {
+                                PdGlowingCard(cornerRadius = 18.dp, modifier = Modifier.fillMaxWidth()) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        modifier = Modifier.padding(28.dp),
+                                    ) {
+                                        Text("No online wallpapers found", style = MaterialTheme.typography.titleSmall)
+                                        Text("Try a broader search term or another category.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                        }
+                        else -> {
+                            items(onlineState.items.chunked(2)) { pair ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                                    pair.forEach { item ->
+                                        OnlineWallpaperTile(
+                                            item = item,
+                                            downloadProgress = onlineState.downloadingIds[item.id],
+                                            onClick = { previewOnlineItem = item },
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+                                    if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
+
+                            if (onlineState.hasMore) {
+                                item {
+                                    OutlinedButton(
+                                        onClick = { onLoadOnline(false) },
+                                        enabled = !onlineState.isLoadingMore,
+                                        shape = RoundedCornerShape(50),
+                                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("online_load_more"),
+                                    ) {
+                                        if (onlineState.isLoadingMore) {
+                                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                        } else {
+                                            Text("Load More")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OnlineWallpaperTile(
+    item: OnlineWallpaperItem,
+    downloadProgress: Float?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val cs = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.28f)),
+        modifier = modifier
+            .aspectRatio(0.68f)
+            .clickable(onClick = onClick)
+            .testTag("online_card_${item.id}"),
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            AsyncImage(
+                model = item.thumbUrl,
+                contentDescription = item.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().background(cs.surfaceVariant),
+            )
+            if (downloadProgress != null) {
+                LinearProgressIndicator(
+                    progress = { downloadProgress },
+                    modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().height(4.dp),
+                )
+            }
+            if (item.license.isNotBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = Color.Black.copy(alpha = 0.56f),
+                    modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
+                ) {
+                    Text(
+                        text = item.license.take(16),
+                        color = Color.White,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(0.82f))))
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+            ) {
+                Column {
+                    Text(
+                        text = item.title,
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 11.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "${item.widthPx}×${item.heightPx}",
+                        color = Color(0xFFB3C7E8),
+                        fontSize = 9.5.sp,
+                    )
+                }
             }
         }
     }
@@ -431,7 +814,6 @@ private fun WallpaperTile(
                 modifier = Modifier.fillMaxSize(),
             )
 
-            // Selected checkmark top-left
             if (selected) {
                 Surface(
                     shape = CircleShape,
@@ -447,7 +829,6 @@ private fun WallpaperTile(
                 }
             }
 
-            // Heart favorite button top-right (48dp touch target)
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
@@ -498,7 +879,7 @@ private fun WallpaperTile(
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(0.76f))))
-                    .padding(horizontal = 10.dp, vertical = 8.dp)
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
             ) {
                 Text(
                     text = item.title,
@@ -522,10 +903,8 @@ private fun SavedProjectCard(
     onDelete: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = cs.surface,
-        border = BorderStroke(1.dp, cs.outlineVariant),
+    PdGlowingCard(
+        cornerRadius = 18.dp,
         modifier = Modifier.width(164.dp),
     ) {
         Column {
@@ -534,7 +913,7 @@ private fun SavedProjectCard(
                     .fillMaxWidth()
                     .height(190.dp)
                     .background(cs.surfaceVariant)
-                    .clickable(onClick = onPreview)
+                    .clickable(onClick = onPreview),
             ) {
                 if (!project.thumbnailPath.isNullOrBlank() && File(project.thumbnailPath).exists()) {
                     AsyncImage(
@@ -555,7 +934,7 @@ private fun SavedProjectCard(
             Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
                 Text(project.name, style = MaterialTheme.typography.titleSmall, color = cs.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    "${project.config.clockFont.label} · ${project.config.sceneEffectMode.label}",
+                    "${project.config.clockStyle.label} · ${project.config.sceneEffectMode.label}",
                     style = MaterialTheme.typography.bodySmall,
                     color = cs.onSurfaceVariant,
                     maxLines = 1,

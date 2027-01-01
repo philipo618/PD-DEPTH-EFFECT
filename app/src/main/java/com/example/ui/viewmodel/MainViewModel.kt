@@ -8,6 +8,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.PDDepthApplication
+import com.example.data.model.ClockStylePreset
 import com.example.data.model.CitySuggestion
 import com.example.data.model.DepthConfig
 import com.example.data.model.DepthProcessingState
@@ -16,6 +17,9 @@ import com.example.data.model.SegmentationMode
 import com.example.data.model.TargetDeviceMetrics
 import com.example.data.model.WallpaperItem
 import com.example.data.model.WeatherSnapshot
+import com.example.data.wallpaper.OnlineFeedResult
+import com.example.data.wallpaper.OnlineWallpaperCategory
+import com.example.data.wallpaper.OnlineWallpaperItem
 import com.example.lockscreen.LockScreenActivity
 import com.example.lockscreen.LockScreenService
 import com.example.notifications.LockNotificationItem
@@ -77,10 +81,24 @@ data class MainUiState(
     val hasValidForegroundMask: Boolean = false,
 )
 
+data class OnlineDiscoveryState(
+    val selectedCategory: OnlineWallpaperCategory = OnlineWallpaperCategory.FEATURED,
+    val query: String = "",
+    val items: List<OnlineWallpaperItem> = emptyList(),
+    val isLoading: Boolean = false,
+    val isLoadingMore: Boolean = false,
+    val isOffline: Boolean = false,
+    val errorMessage: String? = null,
+    val nextOffset: Int? = null,
+    val hasMore: Boolean = false,
+    val downloadingIds: Map<String, Float> = emptyMap(),
+)
+
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val container = (application as PDDepthApplication).container
     val preferencesRepository = container.preferencesRepository
     val wallpaperRepository = container.wallpaperRepository
+    val onlineWallpaperRepository = container.onlineWallpaperRepository
     val depthEngine = container.depthSegmentationEngine
     val weatherRepository = container.weatherRepository
 
@@ -95,6 +113,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _statusRefreshTick = MutableStateFlow(0)
     private val _pendingCrop = MutableStateFlow<PendingCropRequest?>(null)
     val pendingCrop: StateFlow<PendingCropRequest?> = _pendingCrop.asStateFlow()
+
+    private val _onlineState = MutableStateFlow(OnlineDiscoveryState())
+    val onlineState: StateFlow<OnlineDiscoveryState> = _onlineState.asStateFlow()
 
     private val _toastEvents = MutableSharedFlow<String>(extraBufferCapacity = 6)
     val toastEvents: SharedFlow<String> = _toastEvents.asSharedFlow()
@@ -221,7 +242,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q &&
                 !LockScreenPermissions.canDrawOverlays(context)
             ) {
-                emitMessage("Enabled — grant Overlay permission for Android 10+ wake launch.")
+                emitMessage("Enabled — grant Display over other apps so screen wake works.")
             } else {
                 emitMessage("PD Depth Effect lock screen enabled")
             }
@@ -335,10 +356,126 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun applyClockStylePreset(preset: ClockStylePreset) {
+        updateConfig { cfg ->
+            cfg.copy(
+                clockStyle = preset,
+                clockFont = preset.defaultFont,
+                clockWeightValue = preset.defaultWeight,
+                clockMinuteWeightValue = if (preset.useSplitColors) (preset.defaultWeight - 200).coerceAtLeast(300) else preset.defaultWeight,
+                clockHeightScale = preset.defaultHeightScale,
+                clockWidthScale = preset.defaultWidthScale,
+                clockLetterSpacingSp = preset.defaultLetterSpacingSp,
+                clockSizeSp = preset.defaultSizeSp,
+                clockOpacity = preset.defaultOpacity,
+                clockUseSplitColors = preset.useSplitColors,
+            )
+        }
+    }
+
+    fun selectOnlineCategory(category: OnlineWallpaperCategory) {
+        _onlineState.value = _onlineState.value.copy(selectedCategory = category, query = "")
+        loadOnlineWallpapers(reset = true)
+    }
+
+    fun searchOnlineWallpapers(query: String) {
+        _onlineState.value = _onlineState.value.copy(query = query)
+        loadOnlineWallpapers(reset = true)
+    }
+
+    fun loadOnlineWallpapers(reset: Boolean = true) {
+        val current = _onlineState.value
+        if (!reset && (current.isLoadingMore || !current.hasMore)) return
+        val effectiveQuery = current.query.trim().ifBlank { current.selectedCategory.searchQuery }
+        val offset = if (reset) 0 else (current.nextOffset ?: return)
+
+        viewModelScope.launch {
+            _onlineState.value = current.copy(
+                isLoading = reset,
+                isLoadingMore = !reset,
+                isOffline = false,
+                errorMessage = null,
+            )
+            when (val res = onlineWallpaperRepository.searchWallpapers(effectiveQuery, offset = offset)) {
+                is OnlineFeedResult.Offline -> {
+                    _onlineState.value = _onlineState.value.copy(
+                        isLoading = false,
+                        isLoadingMore = false,
+                        isOffline = true,
+                        errorMessage = null,
+                    )
+                }
+                is OnlineFeedResult.Error -> {
+                    _onlineState.value = _onlineState.value.copy(
+                        isLoading = false,
+                        isLoadingMore = false,
+                        isOffline = false,
+                        errorMessage = res.message,
+                    )
+                }
+                is OnlineFeedResult.Success -> {
+                    val merged = if (reset) res.items else (_onlineState.value.items + res.items).distinctBy { it.id }
+                    _onlineState.value = _onlineState.value.copy(
+                        items = merged,
+                        isLoading = false,
+                        isLoadingMore = false,
+                        isOffline = false,
+                        errorMessage = null,
+                        nextOffset = res.nextOffset,
+                        hasMore = res.hasMore,
+                    )
+                }
+            }
+        }
+    }
+
+    fun downloadAndOptionallyApplyOnline(item: OnlineWallpaperItem, applyAfter: Boolean) {
+        if (_onlineState.value.downloadingIds.containsKey(item.id)) return
+        viewModelScope.launch {
+            _onlineState.value = _onlineState.value.copy(
+                downloadingIds = _onlineState.value.downloadingIds + (item.id to 0.05f)
+            )
+            val result = onlineWallpaperRepository.downloadWallpaperToCache(item) { progress ->
+                val cur = _onlineState.value.downloadingIds
+                if (cur.containsKey(item.id)) {
+                    _onlineState.value = _onlineState.value.copy(
+                        downloadingIds = cur + (item.id to progress)
+                    )
+                }
+            }
+            _onlineState.value = _onlineState.value.copy(
+                downloadingIds = _onlineState.value.downloadingIds - item.id
+            )
+            result.onSuccess { cachedFile ->
+                val saved = wallpaperRepository.registerDownloadedWallpaperFile(
+                    file = cachedFile,
+                    title = item.title,
+                    sourceAttribution = item.attributionLine,
+                    sourceUrl = item.sourcePageUrl.ifBlank { item.downloadUrl },
+                    widthPx = item.widthPx,
+                    heightPx = item.heightPx,
+                )
+                cachedFile.delete()
+                if (saved != null) {
+                    if (applyAfter) {
+                        selectWallpaper(saved)
+                        emitMessage("Downloaded & applied ${saved.title}")
+                    } else {
+                        emitMessage("Saved ${saved.title} to local library")
+                    }
+                } else {
+                    emitMessage("Could not save downloaded image locally.")
+                }
+            }.onFailure { err ->
+                emitMessage(err.message ?: "Download failed.")
+            }
+        }
+    }
+
     fun startGalleryCropImport(uri: Uri, initialLabel: String = "My Photo") {
         viewModelScope.launch {
             wallpaperRepository.takePersistableReadPermission(uri)
-            val preview = wallpaperRepository.loadPreviewBitmapFromUri(uri, maxDimPx = 1440)
+            val preview = wallpaperRepository.loadPreviewBitmapFromUri(uri, maxDimPx = 2400)
             if (preview == null) {
                 emitMessage("Could not open selected image. Try another photo format.")
                 return@launch
@@ -355,13 +492,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun startReCropActiveWallpaper() {
         val active = uiState.value.activeWallpaper ?: return
         viewModelScope.launch {
-            val bm = depthEngine.loadWallpaperBitmap(active, maxSizePx = 1440)
+            val bm = if (!active.isBundled) {
+                wallpaperRepository.loadOriginalWallpaperBitmap(active, maxDimPx = 2560)
+                    ?: depthEngine.loadWallpaperBitmap(active, maxSizePx = 2560)
+            } else {
+                depthEngine.loadWallpaperBitmap(active, maxSizePx = 2560)
+            }
             if (bm == null) {
                 emitMessage("Unable to load background for framing.")
                 return@launch
             }
             _pendingCrop.value = PendingCropRequest(
-                sourceUri = active.sourceUriString?.let { Uri.parse(it) },
+                sourceUri = active.sourceUriString?.takeIf { it.startsWith("content://") }?.let { Uri.parse(it) },
                 bitmap = bm,
                 initialLabel = if (active.isBundled) "${active.title} Crop" else active.title,
                 replaceWallpaperId = if (active.isBundled) null else active.id,

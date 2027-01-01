@@ -20,21 +20,27 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Crop
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -48,6 +54,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.AspectRatioPreset
+import com.example.data.model.CaptionField
+import com.example.data.model.CaptionTagConfig
 import com.example.data.model.CitySuggestion
 import com.example.data.model.ClockAlign
 import com.example.data.model.ClockColorMode
@@ -58,9 +66,22 @@ import com.example.data.model.DepthConfig
 import com.example.data.model.DepthProcessingState
 import com.example.data.model.SceneEffectMode
 import com.example.data.model.SegmentationMode
+import com.example.ui.components.PdGlowingCard
 import com.example.ui.theme.toComposeFontFamily
 import com.example.ui.viewmodel.MainUiState
+import java.util.UUID
 import kotlin.math.roundToInt
+
+private val CAPTION_SWATCHES = listOf(
+    0xFFFFFFFFL,
+    0xFF93C5FDL,
+    0xFF38BDF8L,
+    0xFFFCA5A5L,
+    0xFFFDE68AL,
+    0xFF86EFACL,
+    0xFFCBD5E1L,
+    0xFF0A1426L,
+)
 
 @Composable
 internal fun StudioSectionCard(
@@ -68,14 +89,12 @@ internal fun StudioSectionCard(
     content: @Composable () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = cs.surface,
-        border = BorderStroke(1.dp, cs.outlineVariant),
+    PdGlowingCard(
+        cornerRadius = 18.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(text = title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = cs.onSurface)
+            Text(text = title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = cs.onSurface)
             content()
         }
     }
@@ -87,6 +106,7 @@ internal fun ClockTabContent(
     cityQuery: String,
     onCityQueryChange: (String) -> Unit,
     onUpdateConfig: (Boolean, (DepthConfig) -> DepthConfig) -> Unit,
+    onApplyStylePreset: (ClockStylePreset) -> Unit,
     onOpenAllFonts: () -> Unit,
     onSearchCities: (String) -> Unit,
     onSelectCity: (CitySuggestion) -> Unit,
@@ -97,7 +117,7 @@ internal fun ClockTabContent(
     val sizePercent = (((cfg.clockSizeSp - 56f) / (180f - 56f)) * 100f).roundToInt().coerceIn(0, 100)
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // ── Reference Panel 3 Priority Section: "Font Style" Aa Strip + Clock Size ──
+        // ── Styles Gallery Shortcut & Live Presets ─────────────────────────────
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -105,9 +125,9 @@ internal fun ClockTabContent(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Font Style",
+                    text = "Styles",
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     color = cs.onBackground,
                 )
                 Row(
@@ -119,7 +139,7 @@ internal fun ClockTabContent(
                         .padding(horizontal = 8.dp, vertical = 8.dp)
                         .testTag("customize_view_all_fonts"),
                 ) {
-                    Text("View all", style = MaterialTheme.typography.labelLarge, color = cs.primary)
+                    Text("View all styles", style = MaterialTheme.typography.labelLarge, color = cs.primary)
                     Spacer(modifier = Modifier.width(3.dp))
                     Icon(
                         Icons.AutoMirrored.Rounded.ArrowForward,
@@ -130,6 +150,23 @@ internal fun ClockTabContent(
                 }
             }
 
+            // Horizontal 12-style preset strip (Tall Elegant first)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+            ) {
+                ClockStylePreset.entries.forEach { style ->
+                    val selected = cfg.clockStyle == style
+                    FilterChip(
+                        selected = selected,
+                        onClick = { onApplyStylePreset(style) },
+                        label = { Text(style.label, fontSize = 12.sp) },
+                        modifier = Modifier.testTag("clock_style_chip_${style.name.lowercase()}"),
+                    )
+                }
+            }
+
+            // Quick Aa Typeface Strip
             Row(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -138,7 +175,7 @@ internal fun ClockTabContent(
                     val selected = cfg.clockFont == font
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = if (selected) cs.primary.copy(alpha = 0.14f) else cs.surface,
+                        color = if (selected) cs.primary.copy(alpha = 0.16f) else cs.surface,
                         border = BorderStroke(
                             width = if (selected) 2.dp else 1.dp,
                             color = if (selected) cs.primary else cs.outlineVariant,
@@ -170,19 +207,7 @@ internal fun ClockTabContent(
             )
         }
 
-        StudioSectionCard("Clock Style & Alignment") {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-            ) {
-                ClockStylePreset.entries.forEach { style ->
-                    FilterChip(
-                        selected = cfg.clockStyle == style,
-                        onClick = { onUpdateConfig(true) { it.copy(clockStyle = style) } },
-                        label = { Text(style.label) },
-                    )
-                }
-            }
+        StudioSectionCard("Alignment") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ClockAlign.entries.forEach { align ->
                     FilterChip(
@@ -194,35 +219,42 @@ internal fun ClockTabContent(
             }
         }
 
-        StudioSectionCard("Color & Opacity") {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-            ) {
-                ClockColorMode.entries.forEach { mode ->
-                    val selected = cfg.clockColorMode == mode
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier
-                            .clickable { onUpdateConfig(true) { it.copy(clockColorMode = mode) } }
-                            .padding(horizontal = 4.dp, vertical = 4.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(if (mode == ClockColorMode.ACCENT) cs.primary else Color(mode.previewHex))
-                                .border(
-                                    width = if (selected) 2.5.dp else 1.dp,
-                                    color = if (selected) cs.primary else cs.outline,
-                                    shape = CircleShape,
-                                )
-                        )
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Text(mode.label, fontSize = 10.sp, color = cs.onSurfaceVariant)
-                    }
+        StudioSectionCard("Color, Split Accents & Opacity") {
+            Text(
+                text = if (cfg.clockUseSplitColors) "Hour Color" else "Clock Color",
+                style = MaterialTheme.typography.labelMedium,
+                color = cs.onSurfaceVariant,
+            )
+            ColorModeSwatchRow(
+                selectedMode = cfg.clockColorMode,
+                accentColor = cs.primary,
+                onSelect = { mode -> onUpdateConfig(true) { it.copy(clockColorMode = mode) } },
+            )
+
+            ToggleRow(
+                title = "Independent Hour / Minute Colors",
+                subtitle = "Style hours and minutes with separate colors & weights",
+                checked = cfg.clockUseSplitColors,
+                onCheckedChange = { enabled -> onUpdateConfig(true) { it.copy(clockUseSplitColors = enabled) } },
+            )
+
+            if (cfg.clockUseSplitColors) {
+                Text(
+                    text = "Minute Color",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = cs.onSurfaceVariant,
+                )
+                ColorModeSwatchRow(
+                    selectedMode = cfg.clockMinuteColorMode,
+                    accentColor = cs.primary,
+                    onSelect = { mode -> onUpdateConfig(true) { it.copy(clockMinuteColorMode = mode) } },
+                )
+                LabeledSlider("Minute Weight", "${cfg.clockMinuteWeightValue}", cfg.clockMinuteWeightValue.toFloat(), 200f..900f) { v ->
+                    val snapped = ((v / 100f).roundToInt() * 100).coerceIn(200, 900)
+                    onUpdateConfig(false) { it.copy(clockMinuteWeightValue = snapped) }
                 }
             }
+
             LabeledSlider(
                 label = "Opacity",
                 valueText = "${(cfg.clockOpacity * 100).roundToInt()}%",
@@ -233,10 +265,10 @@ internal fun ClockTabContent(
         }
 
         StudioSectionCard("Precision Dimensions & Position") {
-            LabeledSlider("Height Stretch", "${(cfg.clockHeightScale * 100).roundToInt()}%", cfg.clockHeightScale, 0.70f..1.45f) { v ->
+            LabeledSlider("Height Stretch", "${(cfg.clockHeightScale * 100).roundToInt()}%", cfg.clockHeightScale, 0.70f..1.75f) { v ->
                 onUpdateConfig(false) { it.copy(clockHeightScale = v) }
             }
-            LabeledSlider("Width Scale", "${(cfg.clockWidthScale * 100).roundToInt()}%", cfg.clockWidthScale, 0.70f..1.30f) { v ->
+            LabeledSlider("Width Scale", "${(cfg.clockWidthScale * 100).roundToInt()}%", cfg.clockWidthScale, 0.68f..1.35f) { v ->
                 onUpdateConfig(false) { it.copy(clockWidthScale = v) }
             }
             LabeledSlider("Weight", "${cfg.clockWeightValue}", cfg.clockWeightValue.toFloat(), 200f..900f) { v ->
@@ -252,28 +284,35 @@ internal fun ClockTabContent(
             LabeledSlider("Vertical Position", "${(cfg.clockOffsetY * 100).roundToInt()}%", cfg.clockOffsetY, -0.12f..0.65f) { v ->
                 onUpdateConfig(false) { it.copy(clockOffsetY = v) }
             }
-            if (cfg.clockStyle == ClockStylePreset.STACKED_BOLD) {
+            if (cfg.clockStyle.isStacked) {
                 LabeledSlider("Stacked Line Spacing", "${(cfg.clockLineHeightFactor * 100).roundToInt()}%", cfg.clockLineHeightFactor, 0.70f..1.25f) { v ->
                     onUpdateConfig(false) { it.copy(clockLineHeightFactor = v) }
                 }
             }
             TextButton(
                 onClick = {
+                    val def = ClockStylePreset.TALL_ELEGANT
                     onUpdateConfig(true) {
                         it.copy(
-                            clockSizeSp = 112f,
-                            clockWidthScale = 1f,
-                            clockHeightScale = 1f,
+                            clockStyle = def,
+                            clockFont = def.defaultFont,
+                            clockSizeSp = def.defaultSizeSp,
+                            clockWeightValue = def.defaultWeight,
+                            clockMinuteWeightValue = def.defaultWeight,
+                            clockWidthScale = def.defaultWidthScale,
+                            clockHeightScale = def.defaultHeightScale,
                             clockOffsetX = 0f,
                             clockOffsetY = 0f,
-                            clockLetterSpacingSp = -2f,
+                            clockOpacity = def.defaultOpacity,
+                            clockLetterSpacingSp = def.defaultLetterSpacingSp,
+                            clockUseSplitColors = def.useSplitColors,
                         )
                     }
                 },
-            ) { Text("Reset Clock Layout") }
+            ) { Text("Reset Clock to Tall Elegant") }
         }
 
-        StudioSectionCard("Time, Date & Widgets") {
+        StudioSectionCard("Time, Date & Weather") {
             ToggleRow("24-Hour Time", "Off uses 12-hour format", cfg.use24HourFormat) { v ->
                 onUpdateConfig(true) { it.copy(use24HourFormat = v) }
             }
@@ -296,6 +335,15 @@ internal fun ClockTabContent(
                         )
                     }
                 }
+                LabeledSlider("Date Size", "${cfg.dateSizeSp.roundToInt()} sp", cfg.dateSizeSp, 12f..28f) { v ->
+                    onUpdateConfig(false) { it.copy(dateSizeSp = v) }
+                }
+                Text("Date Color", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+                ColorModeSwatchRow(
+                    selectedMode = cfg.dateColorMode,
+                    accentColor = cs.primary,
+                    onSelect = { mode -> onUpdateConfig(true) { it.copy(dateColorMode = mode) } },
+                )
             }
             ToggleRow("Show Weather", "Real Open-Meteo data via manual city search", cfg.showWeatherWidget) { v ->
                 onUpdateConfig(true) { it.copy(showWeatherWidget = v) }
@@ -353,18 +401,327 @@ internal fun ClockTabContent(
                     }
                 }
             }
-            ToggleRow("Show Caption Tag", "Optional minimal chip at bottom", cfg.showCaptionTag) { v ->
-                onUpdateConfig(true) { it.copy(showCaptionTag = v) }
+        }
+
+        // ── P4: Advanced Customizable Multi-Field Caption Tag Editor ──────────
+        CaptionTagEditorCard(
+            caption = cfg.captionConfig,
+            onUpdateCaption = { fn ->
+                onUpdateConfig(false) { cur ->
+                    val nextCap = fn(cur.captionConfig)
+                    cur.copy(
+                        captionConfig = nextCap,
+                        showCaptionTag = nextCap.enabled,
+                        captionText = nextCap.fields.firstOrNull { it.visible && it.value.isNotBlank() }?.value.orEmpty(),
+                    )
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun CaptionTagEditorCard(
+    caption: CaptionTagConfig,
+    onUpdateCaption: ((CaptionTagConfig) -> CaptionTagConfig) -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    StudioSectionCard("Caption Tag Studio") {
+        ToggleRow(
+            title = "Show Caption Tag",
+            subtitle = "Multi-field tag — select 'Caption' above to drag & resize live",
+            checked = caption.enabled,
+            onCheckedChange = { enabled -> onUpdateCaption { it.copy(enabled = enabled) } },
+        )
+
+        if (caption.enabled) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        onUpdateCaption { cur ->
+                            val newField = CaptionField(
+                                id = "field_${UUID.randomUUID().toString().take(8)}",
+                                label = "FIELD ${cur.fields.size + 1}",
+                                value = "",
+                                visible = true,
+                            )
+                            cur.copy(fields = cur.fields + newField)
+                        }
+                    },
+                    enabled = caption.fields.size < 6,
+                    modifier = Modifier.weight(1f).height(48.dp).testTag("caption_add_field_button"),
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Add Field")
+                }
+                TextButton(
+                    onClick = {
+                        onUpdateCaption { it.copy(fields = emptyList(), enabled = false) }
+                    },
+                    modifier = Modifier.height(48.dp).testTag("caption_remove_all_button"),
+                ) {
+                    Text("Remove All", color = cs.error)
+                }
             }
-            if (cfg.showCaptionTag) {
-                OutlinedTextField(
-                    value = cfg.captionText,
-                    onValueChange = { txt -> onUpdateConfig(false) { it.copy(captionText = txt.take(40)) } },
-                    singleLine = true,
-                    label = { Text("Caption text") },
+
+            caption.fields.forEachIndexed { idx, field ->
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = cs.surfaceVariant.copy(alpha = 0.45f),
+                    border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.65f)),
                     modifier = Modifier.fillMaxWidth(),
-                )
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = "Field ${idx + 1}",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = cs.onSurface,
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(
+                                    onClick = {
+                                        onUpdateCaption { cur ->
+                                            cur.copy(
+                                                fields = cur.fields.map {
+                                                    if (it.id == field.id) it.copy(visible = !it.visible) else it
+                                                }
+                                            )
+                                        }
+                                    },
+                                ) {
+                                    Icon(
+                                        imageVector = if (field.visible) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
+                                        contentDescription = if (field.visible) "Hide field" else "Show field",
+                                        tint = if (field.visible) cs.primary else cs.onSurfaceVariant,
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        onUpdateCaption { cur ->
+                                            cur.copy(fields = cur.fields.filterNot { it.id == field.id })
+                                        }
+                                    },
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.DeleteOutline,
+                                        contentDescription = "Delete field",
+                                        tint = cs.error,
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedTextField(
+                                value = field.label,
+                                onValueChange = { txt ->
+                                    onUpdateCaption { cur ->
+                                        cur.copy(
+                                            fields = cur.fields.map {
+                                                if (it.id == field.id) it.copy(label = txt.take(24)) else it
+                                            }
+                                        )
+                                    }
+                                },
+                                singleLine = true,
+                                label = { Text("Label") },
+                                modifier = Modifier.weight(0.42f).testTag("caption_field_label_$idx"),
+                            )
+                            OutlinedTextField(
+                                value = field.value,
+                                onValueChange = { txt ->
+                                    onUpdateCaption { cur ->
+                                        cur.copy(
+                                            fields = cur.fields.map {
+                                                if (it.id == field.id) it.copy(value = txt.take(48)) else it
+                                            }
+                                        )
+                                    }
+                                },
+                                singleLine = true,
+                                label = { Text("Value") },
+                                modifier = Modifier.weight(0.58f).testTag("caption_field_value_$idx"),
+                            )
+                        }
+
+                        Text("Label Color", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                        HexSwatchRow(
+                            selectedHex = field.labelColorHex,
+                            onSelect = { hex ->
+                                onUpdateCaption { cur ->
+                                    cur.copy(
+                                        fields = cur.fields.map {
+                                            if (it.id == field.id) it.copy(labelColorHex = hex) else it
+                                        }
+                                    )
+                                }
+                            },
+                        )
+
+                        Text("Text Color", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                        HexSwatchRow(
+                            selectedHex = field.textColorHex,
+                            onSelect = { hex ->
+                                onUpdateCaption { cur ->
+                                    cur.copy(
+                                        fields = cur.fields.map {
+                                            if (it.id == field.id) it.copy(textColorHex = hex) else it
+                                        }
+                                    )
+                                }
+                            },
+                        )
+                    }
+                }
             }
+
+            if (caption.fields.isEmpty()) {
+                TextButton(
+                    onClick = { onUpdateCaption { it.copy(fields = CaptionTagConfig.defaultFields()) } },
+                ) {
+                    Text("Restore 2 Default Fields")
+                }
+            }
+
+            Text("Tag Font", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+            ) {
+                ClockFontFamily.entries.forEach { font ->
+                    FilterChip(
+                        selected = caption.fontFamily == font,
+                        onClick = { onUpdateCaption { it.copy(fontFamily = font) } },
+                        label = { Text(font.label, fontFamily = font.toComposeFontFamily(), fontSize = 12.sp) },
+                    )
+                }
+            }
+
+            Text("Alignment", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ClockAlign.entries.forEach { align ->
+                    FilterChip(
+                        selected = caption.alignment == align,
+                        onClick = { onUpdateCaption { it.copy(alignment = align) } },
+                        label = { Text(align.label) },
+                    )
+                }
+            }
+
+            LabeledSlider("Label Size", "${caption.labelSizeSp.roundToInt()} sp", caption.labelSizeSp, 7f..16f) { v ->
+                onUpdateCaption { it.copy(labelSizeSp = v) }
+            }
+            LabeledSlider("Text Size", "${caption.textSizeSp.roundToInt()} sp", caption.textSizeSp, 10f..26f) { v ->
+                onUpdateCaption { it.copy(textSizeSp = v) }
+            }
+            LabeledSlider("Letter Spacing", "${(caption.letterSpacingSp * 10).roundToInt() / 10f} sp", caption.letterSpacingSp, -1f..4f) { v ->
+                onUpdateCaption { it.copy(letterSpacingSp = v) }
+            }
+            LabeledSlider("Tag Opacity", "${(caption.opacity * 100).roundToInt()}%", caption.opacity, 0.25f..1f) { v ->
+                onUpdateCaption { it.copy(opacity = v) }
+            }
+            LabeledSlider("Horizontal Position", "${(caption.offsetX * 100).roundToInt()}%", caption.offsetX, 0.02f..0.75f) { v ->
+                onUpdateCaption { it.copy(offsetX = v) }
+            }
+            LabeledSlider("Vertical Position", "${(caption.offsetY * 100).roundToInt()}%", caption.offsetY, 0.08f..0.90f) { v ->
+                onUpdateCaption { it.copy(offsetY = v) }
+            }
+
+            ToggleRow(
+                title = "Background Card",
+                subtitle = "Show subtle pill/card backdrop behind fields",
+                checked = caption.backgroundVisible,
+                onCheckedChange = { v -> onUpdateCaption { it.copy(backgroundVisible = v) } },
+            )
+            if (caption.backgroundVisible) {
+                Text("Background Color", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                HexSwatchRow(
+                    selectedHex = caption.backgroundColorHex,
+                    onSelect = { hex -> onUpdateCaption { it.copy(backgroundColorHex = hex) } },
+                )
+                LabeledSlider("Corner Radius", "${caption.cornerRadiusDp.roundToInt()} dp", caption.cornerRadiusDp, 0f..32f) { v ->
+                    onUpdateCaption { it.copy(cornerRadiusDp = v) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColorModeSwatchRow(
+    selectedMode: ClockColorMode,
+    accentColor: Color,
+    onSelect: (ClockColorMode) -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+    ) {
+        ClockColorMode.entries.forEach { mode ->
+            val selected = selectedMode == mode
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .clickable { onSelect(mode) }
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(if (mode == ClockColorMode.ACCENT) accentColor else Color(mode.previewHex))
+                        .border(
+                            width = if (selected) 2.5.dp else 1.dp,
+                            color = if (selected) cs.primary else cs.outline,
+                            shape = CircleShape,
+                        ),
+                )
+                Spacer(modifier = Modifier.height(3.dp))
+                Text(mode.label, fontSize = 10.sp, color = cs.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HexSwatchRow(
+    selectedHex: Long,
+    onSelect: (Long) -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+    ) {
+        CAPTION_SWATCHES.forEach { hex ->
+            val selected = selectedHex == hex
+            Box(
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(Color(hex))
+                    .border(
+                        width = if (selected) 2.5.dp else 1.dp,
+                        color = if (selected) cs.primary else cs.outline,
+                        shape = CircleShape,
+                    )
+                    .clickable { onSelect(hex) },
+            )
         }
     }
 }
@@ -475,7 +832,7 @@ internal fun ImageTabContent(
                             bgSaturation = 1f,
                             bgTemperature = 0f,
                             backgroundBlurRadius = 0f,
-                            backgroundDimAlpha = 0.06f,
+                            backgroundDimAlpha = 0f,
                         )
                     }
                 },
@@ -563,7 +920,7 @@ internal fun SceneTabContent(
                 val selected = cfg.sceneEffectMode == mode
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = if (selected) cs.primary.copy(alpha = 0.12f) else cs.surfaceVariant.copy(alpha = 0.5f),
+                    color = if (selected) cs.primary.copy(alpha = 0.14f) else cs.surfaceVariant.copy(alpha = 0.45f),
                     border = BorderStroke(1.dp, if (selected) cs.primary else cs.outlineVariant),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -595,7 +952,7 @@ internal fun SceneTabContent(
         StudioSectionCard("Lock Screen Controls") {
             ToggleRow(
                 title = "Show Torch & Camera",
-                subtitle = "iPhone-style translucent quick buttons on the custom lock screen",
+                subtitle = "Translucent circular quick buttons on the custom lock screen",
                 checked = cfg.showLockScreenShortcuts,
                 onCheckedChange = { c -> onUpdateConfig(true) { it.copy(showLockScreenShortcuts = c) } },
             )

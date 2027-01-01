@@ -24,12 +24,16 @@ object BitmapProcessor {
         maxDimensionPx: Int,
     ): Bitmap? {
         return try {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            val bounds = BitmapFactory.Options().apply {
+                inJustDecodeBounds = true
+                inScaled = false
+            }
             BitmapFactory.decodeResource(context.resources, resId, bounds)
             val sampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, maxDimensionPx)
             val opts = BitmapFactory.Options().apply {
                 inSampleSize = sampleSize
                 inPreferredConfig = Bitmap.Config.ARGB_8888
+                inScaled = false
             }
             val decoded = BitmapFactory.decodeResource(context.resources, resId, opts) ?: return null
             scaleDownIfNeeded(decoded, maxDimensionPx)
@@ -72,13 +76,23 @@ object BitmapProcessor {
             val input = context.contentResolver.openInputStream(uri) ?: return false
             input.use { src ->
                 destFile.outputStream().use { dst ->
-                    src.copyTo(dst, bufferSize = 16 * 1024)
+                    src.copyTo(dst, bufferSize = 32 * 1024)
                 }
             }
             destFile.exists() && destFile.length() > 0L
         } catch (_: Exception) {
             false
         }
+    }
+
+    /**
+     * Returns a memory-safe display-matching max dimension (long edge) for crisp rendering
+     * without needlessly downscaling high-DPI phone wallpapers.
+     */
+    fun targetDisplayMaxDim(context: Context): Int {
+        val dm = context.resources.displayMetrics
+        val longEdge = max(dm.widthPixels, dm.heightPixels)
+        return longEdge.coerceIn(1920, 2560)
     }
 
     fun calculateInSampleSize(width: Int, height: Int, maxDim: Int): Int {
@@ -91,7 +105,7 @@ object BitmapProcessor {
         return sample
     }
 
-    private fun scaleDownIfNeeded(source: Bitmap, maxDim: Int): Bitmap {
+    fun scaleDownIfNeeded(source: Bitmap, maxDim: Int): Bitmap {
         val largest = max(source.width, source.height)
         if (largest <= maxDim || maxDim <= 0) return source
         val scale = maxDim.toFloat() / largest.toFloat()
@@ -102,7 +116,7 @@ object BitmapProcessor {
         return scaled
     }
 
-    private fun applyExifOrientation(bitmap: Bitmap, file: File): Bitmap {
+    fun applyExifOrientation(bitmap: Bitmap, file: File): Bitmap {
         val orientation = try {
             ExifInterface(file.absolutePath).getAttributeInt(
                 ExifInterface.TAG_ORIENTATION,
@@ -118,6 +132,14 @@ object BitmapProcessor {
             ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
             ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
             ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
+            ExifInterface.ORIENTATION_TRANSPOSE -> {
+                matrix.postRotate(90f)
+                matrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_TRANSVERSE -> {
+                matrix.postRotate(270f)
+                matrix.postScale(-1f, 1f)
+            }
             else -> return bitmap
         }
         return try {

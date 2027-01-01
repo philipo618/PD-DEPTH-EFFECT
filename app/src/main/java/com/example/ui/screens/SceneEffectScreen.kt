@@ -45,6 +45,7 @@ import com.example.data.model.DepthProcessingState
 import com.example.data.model.SceneEffectMode
 import com.example.system.rememberParallaxOffset
 import com.example.ui.components.DepthSceneCanvas
+import com.example.ui.components.PdGlowingCard
 import com.example.ui.viewmodel.MainUiState
 import kotlin.math.roundToInt
 
@@ -140,10 +141,8 @@ fun SceneEffectScreen(
 
             // 3 Mode Radio Cards
             item {
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = cs.surface,
-                    border = BorderStroke(1.dp, cs.outlineVariant),
+                PdGlowingCard(
+                    cornerRadius = 18.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(modifier = Modifier.padding(vertical = 4.dp)) {

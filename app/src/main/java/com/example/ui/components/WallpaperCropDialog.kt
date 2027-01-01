@@ -97,12 +97,17 @@ fun WallpaperCropDialog(
         }
     }
 
+    val dm = androidx.compose.ui.platform.LocalContext.current.resources.displayMetrics
+    val deviceRatio = (dm.widthPixels.toFloat() / dm.heightPixels.coerceAtLeast(1).toFloat()).coerceIn(0.42f, 0.65f)
     val targetRatio = when (selectedAspect) {
-        AspectRatioPreset.DEVICE -> 9f / 19.5f
+        AspectRatioPreset.DEVICE -> deviceRatio
         else -> selectedAspect.ratioWidth / selectedAspect.ratioHeight
     }
-    val outW = 900
-    val outH = (outW / targetRatio).roundToInt().coerceIn(900, 2000)
+    val targetLongEdge = max(dm.widthPixels, dm.heightPixels)
+        .coerceIn(1920, 2400)
+        .coerceAtMost(max(rotatedBitmap.width, rotatedBitmap.height).coerceAtLeast(1280))
+    val outH = targetLongEdge
+    val outW = (outH * targetRatio).roundToInt().coerceIn(720, 1800)
 
     val cs = MaterialTheme.colorScheme
     Dialog(
@@ -319,8 +324,8 @@ fun renderCroppedPortraitBitmap(
     offset: Offset,
     viewportW: Float,
     viewportH: Float,
-    outW: Int = 900,
-    outH: Int = 1800,
+    outW: Int = 1080,
+    outH: Int = 2160,
 ): Bitmap {
     val result = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(result)

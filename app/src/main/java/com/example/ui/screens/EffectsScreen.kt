@@ -54,6 +54,7 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.model.DepthConfig
 import com.example.data.model.SceneEffectMode
+import com.example.ui.components.PdGlowingCard
 import com.example.ui.viewmodel.MainUiState
 import java.io.File
 import kotlin.math.roundToInt
@@ -129,10 +130,8 @@ fun EffectsScreen(
         ) {
             // Depth Effect Thumbnail Row
             item {
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = cs.surface,
-                    border = BorderStroke(1.dp, cs.outlineVariant),
+                PdGlowingCard(
+                    cornerRadius = 18.dp,
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onUpdateConfig { it.copy(depthEffectEnabled = !it.depthEffectEnabled) } }
@@ -177,10 +176,8 @@ fun EffectsScreen(
             // Scene Effect Thumbnail Row
             item {
                 val sceneOn = cfg.sceneEffectMode != SceneEffectMode.STATIC
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = cs.surface,
-                    border = BorderStroke(1.dp, cs.outlineVariant),
+                PdGlowingCard(
+                    cornerRadius = 18.dp,
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable(onClick = onOpenSceneEffect)
@@ -240,10 +237,8 @@ fun EffectsScreen(
             // Background Blur Row
             item {
                 val blurOn = cfg.backgroundBlurRadius >= 1f
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = cs.surface,
-                    border = BorderStroke(1.dp, cs.outlineVariant),
+                PdGlowingCard(
+                    cornerRadius = 18.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column {
@@ -291,10 +286,8 @@ fun EffectsScreen(
 
             // Colour Filter Row
             item {
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = cs.surface,
-                    border = BorderStroke(1.dp, cs.outlineVariant),
+                PdGlowingCard(
+                    cornerRadius = 18.dp,
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { showColorFilters = !showColorFilters },

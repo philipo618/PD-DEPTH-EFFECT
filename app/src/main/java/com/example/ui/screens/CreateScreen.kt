@@ -68,6 +68,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.CitySuggestion
+import com.example.data.model.ClockStylePreset
 import com.example.data.model.DepthConfig
 import com.example.data.model.DepthProcessingState
 import com.example.system.LockScreenHardwareActions
@@ -86,6 +87,7 @@ fun CreateScreen(
     onNavigateBack: () -> Unit,
     onOpenFonts: () -> Unit,
     onUpdateConfig: (Boolean, (DepthConfig) -> DepthConfig) -> Unit,
+    onApplyStylePreset: (ClockStylePreset) -> Unit,
     onOverlapChanged: (Int, Boolean) -> Unit,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
@@ -382,7 +384,7 @@ fun CreateScreen(
         // ── Clean 4-Tab Underline Row matching Reference Panel 3 ───────────────
         PrimaryTabRow(
             selectedTabIndex = selectedTab,
-            containerColor = cs.background,
+            containerColor = Color.Transparent,
         ) {
             STUDIO_TABS.forEachIndexed { idx, title ->
                 Tab(
@@ -411,6 +413,7 @@ fun CreateScreen(
                         cityQuery = cityQuery,
                         onCityQueryChange = { cityQuery = it },
                         onUpdateConfig = onUpdateConfig,
+                        onApplyStylePreset = onApplyStylePreset,
                         onOpenAllFonts = onOpenFonts,
                         onSearchCities = onSearchCities,
                         onSelectCity = onSelectCity,

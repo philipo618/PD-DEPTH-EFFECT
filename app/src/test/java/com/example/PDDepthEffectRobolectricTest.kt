@@ -20,8 +20,11 @@ import com.example.data.depth.DepthSegmentationEngine
 import com.example.data.depth.SaliencySegmenter
 import com.example.data.model.AppThemePalette
 import com.example.data.model.AspectRatioPreset
+import com.example.data.model.CaptionField
+import com.example.data.model.CaptionTagConfig
 import com.example.data.model.ClockColorMode
 import com.example.data.model.ClockFontFamily
+import com.example.data.model.ClockStylePreset
 import com.example.data.model.DepthConfig
 import com.example.data.model.DepthProject
 import com.example.data.model.FontCategory
@@ -29,6 +32,8 @@ import com.example.data.model.SceneEffectMode
 import com.example.data.model.WallpaperItem
 import com.example.data.model.WeatherSnapshot
 import com.example.data.preferences.DepthPreferencesRepository
+import com.example.data.wallpaper.OnlineFeedResult
+import com.example.data.wallpaper.OnlineWallpaperRepository
 import com.example.data.wallpaper.WallpaperRepository
 import com.example.data.weather.WeatherRepository
 import com.example.lockscreen.LockScreenActivity
@@ -37,6 +42,7 @@ import com.example.lockscreen.LockScreenSessionCache
 import com.example.notifications.LockNotificationItem
 import com.example.notifications.NotificationRepository
 import com.example.system.BatteryStatusMonitor
+import com.example.system.CallStateMonitor
 import com.example.system.CarrierInfoMonitor
 import com.example.system.CarrierSimInfo
 import com.example.system.CarrierStatus
@@ -260,9 +266,9 @@ class PDDepthEffectRobolectricTest {
             viewportH = 900f,
         )
 
-        assertEquals(900, cropped.width)
-        assertEquals(1800, cropped.height)
-        val center = cropped.getPixel(450, 900)
+        assertEquals(1080, cropped.width)
+        assertEquals(2160, cropped.height)
+        val center = cropped.getPixel(540, 1080)
         assertEquals(255, Color.alpha(center))
         assertEquals(32, Color.red(center))
         assertEquals(96, Color.green(center))
@@ -597,5 +603,141 @@ class PDDepthEffectRobolectricTest {
         )
         assertFalse(testIntent.getBooleanExtra(LockScreenActivity.EXTRA_TEST_MODE, true))
         assertFalse(testIntent.getBooleanExtra(LockScreenActivity.EXTRA_PRE_STAGE, true))
+    }
+
+    @Test
+    fun incomingOrActiveCallSuppressesLockScreenLaunchAndRecoversWhenIdle() {
+        assertTrue(CallStateMonitor.shouldSuppressLockScreen(audioMode = android.media.AudioManager.MODE_RINGTONE, telephonyState = 0, telecomInCall = false))
+        assertTrue(CallStateMonitor.shouldSuppressLockScreen(audioMode = android.media.AudioManager.MODE_IN_CALL, telephonyState = 0, telecomInCall = false))
+        assertTrue(CallStateMonitor.shouldSuppressLockScreen(audioMode = android.media.AudioManager.MODE_IN_COMMUNICATION, telephonyState = 0, telecomInCall = false))
+        assertTrue(CallStateMonitor.shouldSuppressLockScreen(audioMode = android.media.AudioManager.MODE_NORMAL, telephonyState = android.telephony.TelephonyManager.CALL_STATE_RINGING, telecomInCall = false))
+        assertTrue(CallStateMonitor.shouldSuppressLockScreen(audioMode = android.media.AudioManager.MODE_NORMAL, telephonyState = 0, telecomInCall = true))
+        assertFalse(CallStateMonitor.shouldSuppressLockScreen(audioMode = android.media.AudioManager.MODE_NORMAL, telephonyState = android.telephony.TelephonyManager.CALL_STATE_IDLE, telecomInCall = false))
+
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+        val km = context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        val service = LockScreenService()
+        var launchCount = 0
+        val launcher: (Context) -> Unit = { launchCount += 1 }
+
+        service.configureForTest(enabled = true, wakeOnScreenOn = true, unlocked = false, callBlocking = false)
+        shadowOf(pm).setIsInteractive(true)
+        shadowOf(km).setKeyguardLocked(true)
+
+        // While call is active, lock screen MUST NOT launch.
+        service.handleScreenBroadcast(
+            context = context,
+            action = Intent.ACTION_SCREEN_ON,
+            nowElapsedMs = 15_000L,
+            launcher = launcher,
+            isCallActiveOverride = true,
+        )
+        assertEquals("Lock screen must stay suppressed during call", 0, launchCount)
+
+        // Once call ends, normal wake launch works again.
+        service.handleScreenBroadcast(
+            context = context,
+            action = Intent.ACTION_SCREEN_ON,
+            nowElapsedMs = 18_000L,
+            launcher = launcher,
+            isCallActiveOverride = false,
+        )
+        assertEquals("Lock screen must resume after call ends", 1, launchCount)
+    }
+
+    @Test
+    fun qualityDefaultsAndTwelveClockStylesWithTallElegantDefault() {
+        val defaults = DepthConfig()
+        assertEquals(0.0f, defaults.backgroundDimAlpha, 0.0001f)
+        assertEquals(2160, defaults.maxProcessingSizePx)
+        assertEquals(ClockStylePreset.TALL_ELEGANT, defaults.clockStyle)
+        assertEquals(ClockStylePreset.TALL_ELEGANT, ClockStylePreset.entries.first())
+        assertEquals(12, ClockStylePreset.entries.size)
+
+        // Verify legacy clock style migration
+        assertEquals(ClockStylePreset.TALL_ELEGANT, DepthPreferencesRepository.migrateClockStyleName(null))
+        assertEquals(ClockStylePreset.TALL_ELEGANT, DepthPreferencesRepository.migrateClockStyleName("SPORT_TALL"))
+        assertEquals(ClockStylePreset.CLASSIC_MINIMAL, DepthPreferencesRepository.migrateClockStyleName("CLASSIC_DEPTH"))
+        assertEquals(ClockStylePreset.MODERN_BOLD, DepthPreferencesRepository.migrateClockStyleName("STACKED_BOLD"))
+        assertEquals(ClockStylePreset.ELEGANT_SERIF, DepthPreferencesRepository.migrateClockStyleName("EDITORIAL_SERIF"))
+        assertEquals(ClockStylePreset.ULTRA_THIN, DepthPreferencesRepository.migrateClockStyleName("MINIMAL_GLASS"))
+    }
+
+    @Test
+    fun captionTagConfigSupportsMultiFieldSerializationAndVisibility() {
+        val base = CaptionTagConfig()
+        assertEquals(2, base.fields.size)
+        assertFalse(base.hasVisibleContent())
+
+        val populated = base.copy(
+            enabled = true,
+            fields = base.fields.mapIndexed { idx, f ->
+                if (idx == 0) f.copy(label = "NAME", value = "Philipo") else f.copy(label = "CITY", value = "Dar", visible = false)
+            } + CaptionField(id = "f3", label = "QUOTE", value = "Stay sharp"),
+        )
+        assertTrue(populated.hasVisibleContent())
+        val roundTripped = Json.decodeFromString<CaptionTagConfig>(Json.encodeToString(populated))
+        assertEquals(populated, roundTripped)
+        assertEquals(3, roundTripped.fields.size)
+        assertFalse(roundTripped.fields[1].visible)
+    }
+
+    @Test
+    fun onlineWallpaperRepositoryBuildsUrlsAndParsesWikimediaResponse() {
+        val searchUrl = OnlineWallpaperRepository.buildSearchUrl("mountain sunset", offset = 18, limit = 12)
+        assertTrue(searchUrl.contains("commons.wikimedia.org/w/api.php"))
+        assertTrue(searchUrl.contains("gsroffset=18"))
+        assertTrue(searchUrl.contains("gsrlimit=12"))
+
+        val pinUrl = OnlineWallpaperRepository.buildPinterestExploreUrl("dark minimal")
+        assertTrue(pinUrl.startsWith("https://www.pinterest.com/search/pins/?q="))
+
+        val sampleJson = """
+            {
+              "continue": { "gsroffset": 18 },
+              "query": {
+                "pages": {
+                  "101": {
+                    "pageid": 101,
+                    "title": "File:Alpine_Lake_Sunset.jpg",
+                    "imageinfo": [{
+                      "width": 1600,
+                      "height": 2400,
+                      "mime": "image/jpeg",
+                      "url": "https://upload.wikimedia.org/example/full.jpg",
+                      "thumburl": "https://upload.wikimedia.org/example/thumb.jpg",
+                      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Alpine_Lake_Sunset.jpg",
+                      "extmetadata": {
+                        "Artist": { "value": "<a href='x'>Jane Doe</a>" },
+                        "LicenseShortName": { "value": "CC BY-SA 4.0" }
+                      }
+                    }]
+                  },
+                  "102": {
+                    "pageid": 102,
+                    "title": "File:TooSmall.jpg",
+                    "imageinfo": [{
+                      "width": 200,
+                      "height": 200,
+                      "mime": "image/jpeg",
+                      "url": "https://upload.wikimedia.org/example/small.jpg"
+                    }]
+                  }
+                }
+              }
+            }
+        """.trimIndent()
+
+        val parsed = OnlineWallpaperRepository.parseWikimediaResponse(sampleJson, limit = 18)
+        assertTrue(parsed is OnlineFeedResult.Success)
+        val ok = parsed as OnlineFeedResult.Success
+        assertEquals(1, ok.items.size)
+        assertTrue(ok.hasMore)
+        assertEquals(18, ok.nextOffset)
+        val first = ok.items.first()
+        assertEquals("Alpine Lake Sunset", first.title)
+        assertEquals("Jane Doe", first.author)
+        assertEquals("CC BY-SA 4.0", first.license)
     }
 }

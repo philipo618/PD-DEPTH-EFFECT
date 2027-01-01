@@ -53,7 +53,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Custom Lock Screen Activity pre-staged on SCREEN_OFF so 3D depth UI appears first on wake -->
+        <!-- Custom Lock Screen Activity shown when user wakes display -->
         <activity
             android:name=".lockscreen.LockScreenActivity"
             android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize"

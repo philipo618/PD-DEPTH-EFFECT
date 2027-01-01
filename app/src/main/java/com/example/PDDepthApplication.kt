@@ -9,6 +9,7 @@ import com.example.data.weather.WeatherRepository
 class AppContainer(application: Application) {
     val preferencesRepository = DepthPreferencesRepository(application)
     val wallpaperRepository = WallpaperRepository(application, preferencesRepository)
+    val onlineWallpaperRepository = com.example.data.wallpaper.OnlineWallpaperRepository(application)
     val depthSegmentationEngine = DepthSegmentationEngine(application, wallpaperRepository)
     val weatherRepository = WeatherRepository(application)
     val lockScreenCache = com.example.lockscreen.LockScreenSessionCache()

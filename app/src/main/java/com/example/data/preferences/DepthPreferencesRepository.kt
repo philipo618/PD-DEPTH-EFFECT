@@ -14,6 +14,8 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.model.AppThemePalette
 import com.example.data.model.AppearanceMode
 import com.example.data.model.AspectRatioPreset
+import com.example.data.model.CaptionField
+import com.example.data.model.CaptionTagConfig
 import com.example.data.model.ClockAlign
 import com.example.data.model.ClockColorMode
 import com.example.data.model.ClockFontFamily
@@ -114,6 +116,14 @@ class DepthPreferencesRepository(private val context: Context) {
         val SHOW_SWIPE_UNLOCK_HINT = booleanPreferencesKey("show_swipe_unlock_hint")
         val SHOW_LOCK_SHORTCUTS = booleanPreferencesKey("show_lock_screen_shortcuts")
         val FAVORITE_WALLPAPERS = stringSetPreferencesKey("favorite_wallpaper_ids")
+        val CLOCK_MINUTE_WEIGHT = intPreferencesKey("clock_minute_weight")
+        val CLOCK_MINUTE_COLOR_MODE = stringPreferencesKey("clock_minute_color_mode")
+        val CLOCK_USE_SPLIT_COLORS = booleanPreferencesKey("clock_use_split_colors")
+        val CLOCK_GRADIENT_START = stringPreferencesKey("clock_gradient_start")
+        val CLOCK_GRADIENT_END = stringPreferencesKey("clock_gradient_end")
+        val DATE_COLOR_MODE = stringPreferencesKey("date_color_mode")
+        val DATE_SIZE_SP = floatPreferencesKey("date_size_sp")
+        val CAPTION_CONFIG_JSON = stringPreferencesKey("caption_config_json")
 
         // Obsolete lock-screen keys cleaned up gently during writes
         val OBSOLETE_KEYS = listOf(
@@ -208,25 +218,34 @@ class DepthPreferencesRepository(private val context: Context) {
             prefs[Keys.CLOCK_FONT] = updated.clockFont.name
             prefs[Keys.CLOCK_SIZE] = updated.clockSizeSp.coerceIn(56f, 180f)
             prefs[Keys.CLOCK_WEIGHT] = updated.clockWeightValue.coerceIn(200, 900)
+            prefs[Keys.CLOCK_MINUTE_WEIGHT] = updated.clockMinuteWeightValue.coerceIn(200, 900)
             prefs[Keys.CLOCK_OFFSET_X] = updated.clockOffsetX.coerceIn(-0.40f, 0.40f)
             prefs[Keys.CLOCK_OFFSET_Y] = updated.clockOffsetY.coerceIn(-0.12f, 0.65f)
             prefs[Keys.CLOCK_OPACITY] = updated.clockOpacity.coerceIn(0.25f, 1.0f)
             prefs[Keys.CLOCK_LETTER_SPACING] = updated.clockLetterSpacingSp.coerceIn(-8f, 16f)
-            prefs[Keys.CLOCK_WIDTH_SCALE] = updated.clockWidthScale.coerceIn(0.70f, 1.30f)
-            prefs[Keys.CLOCK_HEIGHT_SCALE] = updated.clockHeightScale.coerceIn(0.70f, 1.45f)
-            prefs[Keys.CLOCK_LINE_HEIGHT] = updated.clockLineHeightFactor.coerceIn(0.70f, 1.25f)
+            prefs[Keys.CLOCK_WIDTH_SCALE] = updated.clockWidthScale.coerceIn(0.68f, 1.35f)
+            prefs[Keys.CLOCK_HEIGHT_SCALE] = updated.clockHeightScale.coerceIn(0.70f, 1.75f)
+            prefs[Keys.CLOCK_LINE_HEIGHT] = updated.clockLineHeightFactor.coerceIn(0.68f, 1.25f)
             prefs[Keys.CLOCK_ALIGN] = updated.clockAlign.name
             prefs[Keys.CLOCK_COLOR_MODE] = updated.clockColorMode.name
+            prefs[Keys.CLOCK_MINUTE_COLOR_MODE] = updated.clockMinuteColorMode.name
+            prefs[Keys.CLOCK_USE_SPLIT_COLORS] = updated.clockUseSplitColors
+            prefs[Keys.CLOCK_GRADIENT_START] = updated.clockGradientStartHex.toString(16)
+            prefs[Keys.CLOCK_GRADIENT_END] = updated.clockGradientEndHex.toString(16)
             prefs[Keys.USE_24H] = updated.use24HourFormat
             prefs[Keys.SHOW_SECONDS] = updated.showSeconds
             prefs[Keys.SHOW_DATE] = updated.showDate
             prefs[Keys.DATE_FORMAT] = updated.dateFormat.name
+            prefs[Keys.DATE_COLOR_MODE] = updated.dateColorMode.name
+            prefs[Keys.DATE_SIZE_SP] = updated.dateSizeSp.coerceIn(12f, 28f)
             prefs[Keys.SHOW_WEATHER] = updated.showWeatherWidget
             prefs[Keys.WEATHER_CITY] = updated.weatherCityLabel.take(64)
             prefs[Keys.WEATHER_LAT] = updated.weatherLat
             prefs[Keys.WEATHER_LON] = updated.weatherLon
-            prefs[Keys.SHOW_CAPTION] = updated.showCaptionTag
-            prefs[Keys.CAPTION_TEXT] = updated.captionText.take(40)
+            prefs[Keys.SHOW_CAPTION] = updated.captionConfig.enabled
+            prefs[Keys.CAPTION_TEXT] = updated.captionConfig.fields.firstOrNull { it.visible && it.value.isNotBlank() }?.value?.take(40)
+                ?: updated.captionText.take(40)
+            prefs[Keys.CAPTION_CONFIG_JSON] = json.encodeToString(updated.captionConfig)
             prefs[Keys.BG_BLUR] = updated.backgroundBlurRadius.coerceIn(0f, 24f)
             prefs[Keys.BG_DIM] = updated.backgroundDimAlpha.coerceIn(0f, 0.65f)
             prefs[Keys.BG_BRIGHTNESS] = updated.bgBrightness.coerceIn(-0.5f, 0.5f)
@@ -239,7 +258,7 @@ class DepthPreferencesRepository(private val context: Context) {
             prefs[Keys.RESPECT_REDUCED_MOTION] = updated.respectReducedMotion
             prefs[Keys.THEME_PALETTE] = updated.themePalette.name
             prefs[Keys.APPEARANCE_MODE] = updated.appearanceMode.name
-            prefs[Keys.MAX_PROCESSING_SIZE] = updated.maxProcessingSizePx.coerceIn(720, 1440)
+            prefs[Keys.MAX_PROCESSING_SIZE] = updated.maxProcessingSizePx.coerceIn(1080, 2560)
             prefs[Keys.LOCK_SCREEN_ENABLED] = updated.lockScreenEnabled
             prefs[Keys.WAKE_ON_SCREEN_ON] = updated.wakeOnScreenOn
             prefs[Keys.SHOW_CARRIER_ON_LOCK] = updated.showCarrierOnLock
@@ -276,18 +295,33 @@ class DepthPreferencesRepository(private val context: Context) {
 
     private fun mapToConfig(prefs: Preferences): DepthConfig {
         val migratedPalette = prefs[Keys.THEME_PALETTE]?.let {
-            safeEnum(it, AppThemePalette.DARK_BLUE)
+            safeEnum(it, AppThemePalette.BLUE)
         } ?: when (prefs[Keys.LEGACY_ACCENT]) {
             "ROYAL_INDIGO" -> AppThemePalette.PURPLE
             "SKY_CYAN" -> AppThemePalette.TEAL
             "PURE_WHITE" -> AppThemePalette.PURE_BLACK
-            else -> AppThemePalette.DARK_BLUE
+            else -> AppThemePalette.BLUE
         }
 
-        val migratedStyle = safeEnum(
-            prefs[Keys.CLOCK_STYLE]?.replace("MINIMAL_THIN", "MINIMAL_GLASS"),
-            ClockStylePreset.CLASSIC_DEPTH
-        )
+        val migratedStyle = migrateClockStyleName(prefs[Keys.CLOCK_STYLE])
+        val legacyShowCaption = prefs[Keys.SHOW_CAPTION] ?: false
+        val legacyCaptionText = prefs[Keys.CAPTION_TEXT] ?: ""
+        val captionConfig = prefs[Keys.CAPTION_CONFIG_JSON]?.let { raw ->
+            runCatching { json.decodeFromString<CaptionTagConfig>(raw) }.getOrNull()
+        } ?: if (legacyShowCaption && legacyCaptionText.isNotBlank()) {
+            CaptionTagConfig(
+                enabled = true,
+                fields = listOf(
+                    CaptionField(id = "field_primary", label = "TAG", value = legacyCaptionText),
+                    CaptionField(id = "field_secondary", label = "NOTE", value = "", visible = false),
+                ),
+            )
+        } else {
+            CaptionTagConfig()
+        }
+
+        val gradStart = prefs[Keys.CLOCK_GRADIENT_START]?.toLongOrNull(16) ?: 0xFFFFFFFFL
+        val gradEnd = prefs[Keys.CLOCK_GRADIENT_END]?.toLongOrNull(16) ?: 0xFF60A5FAL
 
         return DepthConfig(
             selectedWallpaperId = prefs[Keys.WALLPAPER_ID] ?: "builtin_woman",
@@ -307,30 +341,38 @@ class DepthPreferencesRepository(private val context: Context) {
             targetAspectRatio = safeEnum(prefs[Keys.TARGET_ASPECT], AspectRatioPreset.DEVICE),
             showSafeAreaGuides = prefs[Keys.SHOW_SAFE_GUIDES] ?: true,
             clockStyle = migratedStyle,
-            clockFont = safeEnum(prefs[Keys.CLOCK_FONT], ClockFontFamily.INTER),
-            clockSizeSp = prefs[Keys.CLOCK_SIZE] ?: 112f,
-            clockWeightValue = prefs[Keys.CLOCK_WEIGHT] ?: 700,
+            clockFont = safeEnum(prefs[Keys.CLOCK_FONT], ClockFontFamily.BEBAS_NEUE),
+            clockSizeSp = prefs[Keys.CLOCK_SIZE] ?: 128f,
+            clockWeightValue = prefs[Keys.CLOCK_WEIGHT] ?: 400,
+            clockMinuteWeightValue = prefs[Keys.CLOCK_MINUTE_WEIGHT] ?: (prefs[Keys.CLOCK_WEIGHT] ?: 400),
             clockOffsetX = prefs[Keys.CLOCK_OFFSET_X] ?: 0f,
             clockOffsetY = prefs[Keys.CLOCK_OFFSET_Y] ?: 0.0f,
-            clockOpacity = prefs[Keys.CLOCK_OPACITY] ?: 0.90f,
-            clockLetterSpacingSp = prefs[Keys.CLOCK_LETTER_SPACING] ?: -2.0f,
-            clockWidthScale = prefs[Keys.CLOCK_WIDTH_SCALE] ?: 1.0f,
-            clockHeightScale = prefs[Keys.CLOCK_HEIGHT_SCALE] ?: 1.0f,
+            clockOpacity = prefs[Keys.CLOCK_OPACITY] ?: 0.86f,
+            clockLetterSpacingSp = prefs[Keys.CLOCK_LETTER_SPACING] ?: -1.2f,
+            clockWidthScale = prefs[Keys.CLOCK_WIDTH_SCALE] ?: 0.98f,
+            clockHeightScale = prefs[Keys.CLOCK_HEIGHT_SCALE] ?: 1.48f,
             clockLineHeightFactor = prefs[Keys.CLOCK_LINE_HEIGHT] ?: 0.86f,
             clockAlign = safeEnum(prefs[Keys.CLOCK_ALIGN], ClockAlign.CENTER),
             clockColorMode = safeEnum(prefs[Keys.CLOCK_COLOR_MODE], ClockColorMode.WHITE),
+            clockMinuteColorMode = safeEnum(prefs[Keys.CLOCK_MINUTE_COLOR_MODE], ClockColorMode.ELECTRIC_BLUE),
+            clockUseSplitColors = prefs[Keys.CLOCK_USE_SPLIT_COLORS] ?: false,
+            clockGradientStartHex = gradStart,
+            clockGradientEndHex = gradEnd,
             use24HourFormat = prefs[Keys.USE_24H] ?: true,
             showSeconds = prefs[Keys.SHOW_SECONDS] ?: false,
             showDate = prefs[Keys.SHOW_DATE] ?: true,
             dateFormat = safeEnum(prefs[Keys.DATE_FORMAT], DateFormatOption.SHORT_DAY),
+            dateColorMode = safeEnum(prefs[Keys.DATE_COLOR_MODE], ClockColorMode.WHITE),
+            dateSizeSp = prefs[Keys.DATE_SIZE_SP] ?: 18.5f,
             showWeatherWidget = prefs[Keys.SHOW_WEATHER] ?: false,
             weatherCityLabel = prefs[Keys.WEATHER_CITY] ?: "",
             weatherLat = prefs[Keys.WEATHER_LAT] ?: 0.0,
             weatherLon = prefs[Keys.WEATHER_LON] ?: 0.0,
-            showCaptionTag = prefs[Keys.SHOW_CAPTION] ?: false,
-            captionText = prefs[Keys.CAPTION_TEXT] ?: "",
+            showCaptionTag = captionConfig.enabled,
+            captionText = legacyCaptionText,
+            captionConfig = captionConfig,
             backgroundBlurRadius = prefs[Keys.BG_BLUR] ?: 0f,
-            backgroundDimAlpha = prefs[Keys.BG_DIM] ?: 0.06f,
+            backgroundDimAlpha = prefs[Keys.BG_DIM] ?: 0.0f,
             bgBrightness = prefs[Keys.BG_BRIGHTNESS] ?: 0f,
             bgContrast = prefs[Keys.BG_CONTRAST] ?: 1.0f,
             bgSaturation = prefs[Keys.BG_SATURATION] ?: 1.0f,
@@ -351,12 +393,31 @@ class DepthPreferencesRepository(private val context: Context) {
             favoriteWallpaperIds = prefs[Keys.FAVORITE_WALLPAPERS] ?: emptySet(),
             themePalette = migratedPalette,
             appearanceMode = safeEnum(prefs[Keys.APPEARANCE_MODE], AppearanceMode.DARK),
-            maxProcessingSizePx = prefs[Keys.MAX_PROCESSING_SIZE] ?: 1080,
+            maxProcessingSizePx = prefs[Keys.MAX_PROCESSING_SIZE] ?: 2160,
         )
     }
 
     private inline fun <reified T : Enum<T>> safeEnum(name: String?, default: T): T {
         if (name == null) return default
         return runCatching { enumValueOf<T>(name) }.getOrDefault(default)
+    }
+
+    companion object {
+        /**
+         * Seamlessly migrates legacy saved clock preset names to the new 12-style catalog
+         * while defaulting brand-new installs to [ClockStylePreset.TALL_ELEGANT].
+         */
+        fun migrateClockStyleName(raw: String?): ClockStylePreset {
+            if (raw.isNullOrBlank()) return ClockStylePreset.TALL_ELEGANT
+            return when (raw) {
+                "CLASSIC_DEPTH" -> ClockStylePreset.CLASSIC_MINIMAL
+                "STACKED_BOLD" -> ClockStylePreset.MODERN_BOLD
+                "EDITORIAL_SERIF" -> ClockStylePreset.ELEGANT_SERIF
+                "MINIMAL_GLASS", "MINIMAL_THIN" -> ClockStylePreset.ULTRA_THIN
+                "SPORT_TALL" -> ClockStylePreset.TALL_ELEGANT
+                else -> runCatching { ClockStylePreset.valueOf(raw) }
+                    .getOrDefault(ClockStylePreset.TALL_ELEGANT)
+            }
+        }
     }
 }

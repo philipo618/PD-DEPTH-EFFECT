@@ -137,6 +137,11 @@ object LockScreenPermissions {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
+    fun manufacturerLabel(): String {
+        val m = Build.MANUFACTURER?.trim().orEmpty()
+        return if (m.isEmpty()) "Android" else m.replaceFirstChar { it.uppercase() }
+    }
+
     fun buildAppNotificationSettingsIntent(context: Context): Intent {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
@@ -144,6 +149,17 @@ object LockScreenPermissions {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         } else {
             buildAppDetailsIntent(context)
+        }
+    }
+
+    fun buildServiceChannelSettingsIntent(context: Context, channelId: String = "pd_lock_screen_service_channel"): Intent {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                .putExtra(Settings.EXTRA_CHANNEL_ID, channelId)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        } else {
+            buildAppNotificationSettingsIntent(context)
         }
     }
 

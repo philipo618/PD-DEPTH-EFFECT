@@ -29,12 +29,147 @@ enum class ClockFontFamily(val label: String, val styleNote: String, val categor
     JETBRAINS_MONO("Mono", "Precision tabular", FontCategory.CLASSIC),
 }
 
-enum class ClockStylePreset(val label: String) {
-    CLASSIC_DEPTH("Classic Depth"),
-    STACKED_BOLD("Stacked Bold"),
-    EDITORIAL_SERIF("Editorial"),
-    MINIMAL_GLASS("Minimal Glass"),
-    SPORT_TALL("Tall Impact"),
+enum class ClockStylePreset(
+    val label: String,
+    val subtitle: String,
+    val defaultFont: ClockFontFamily,
+    val defaultWeight: Int,
+    val defaultHeightScale: Float,
+    val defaultWidthScale: Float,
+    val defaultLetterSpacingSp: Float,
+    val defaultSizeSp: Float,
+    val defaultOpacity: Float = 0.90f,
+    val isStacked: Boolean = false,
+    val useSplitColors: Boolean = false,
+    val useGradient: Boolean = false,
+) {
+    TALL_ELEGANT(
+        label = "Tall Elegant",
+        subtitle = "Ultra-tall elongated portrait numerals",
+        defaultFont = ClockFontFamily.BEBAS_NEUE,
+        defaultWeight = 400,
+        defaultHeightScale = 1.48f,
+        defaultWidthScale = 0.98f,
+        defaultLetterSpacingSp = -1.2f,
+        defaultSizeSp = 128f,
+        defaultOpacity = 0.86f,
+    ),
+    ULTRA_THIN(
+        label = "Ultra Thin",
+        subtitle = "Airy hairline minimalist sans",
+        defaultFont = ClockFontFamily.INTER,
+        defaultWeight = 200,
+        defaultHeightScale = 1.0f,
+        defaultWidthScale = 1.0f,
+        defaultLetterSpacingSp = 1.8f,
+        defaultSizeSp = 104f,
+        defaultOpacity = 0.92f,
+    ),
+    MODERN_BOLD(
+        label = "Modern Bold",
+        subtitle = "High-impact stacked studio clock",
+        defaultFont = ClockFontFamily.OUTFIT,
+        defaultWeight = 800,
+        defaultHeightScale = 1.0f,
+        defaultWidthScale = 1.0f,
+        defaultLetterSpacingSp = -3.0f,
+        defaultSizeSp = 114f,
+        isStacked = true,
+    ),
+    CLASSIC_MINIMAL(
+        label = "Classic Minimal",
+        subtitle = "Balanced everyday depth sans",
+        defaultFont = ClockFontFamily.INTER,
+        defaultWeight = 600,
+        defaultHeightScale = 1.0f,
+        defaultWidthScale = 1.0f,
+        defaultLetterSpacingSp = -2.0f,
+        defaultSizeSp = 110f,
+    ),
+    ROUNDED_MODERN(
+        label = "Rounded Modern",
+        subtitle = "Soft sculpted friendly curves",
+        defaultFont = ClockFontFamily.NUNITO,
+        defaultWeight = 800,
+        defaultHeightScale = 1.04f,
+        defaultWidthScale = 1.0f,
+        defaultLetterSpacingSp = -1.0f,
+        defaultSizeSp = 108f,
+    ),
+    CONDENSED_DISPLAY(
+        label = "Condensed Display",
+        subtitle = "Compact editorial poster block",
+        defaultFont = ClockFontFamily.BEBAS_NEUE,
+        defaultWeight = 400,
+        defaultHeightScale = 1.18f,
+        defaultWidthScale = 0.92f,
+        defaultLetterSpacingSp = 1.2f,
+        defaultSizeSp = 124f,
+    ),
+    GEOMETRIC(
+        label = "Geometric",
+        subtitle = "Architectural precision display",
+        defaultFont = ClockFontFamily.SPACE_GROTESK,
+        defaultWeight = 700,
+        defaultHeightScale = 1.02f,
+        defaultWidthScale = 1.04f,
+        defaultLetterSpacingSp = -1.5f,
+        defaultSizeSp = 108f,
+    ),
+    DIGITAL_INSPIRED(
+        label = "Digital Inspired",
+        subtitle = "Monospace tabular instrument readout",
+        defaultFont = ClockFontFamily.JETBRAINS_MONO,
+        defaultWeight = 700,
+        defaultHeightScale = 1.0f,
+        defaultWidthScale = 0.94f,
+        defaultLetterSpacingSp = -1.0f,
+        defaultSizeSp = 88f,
+    ),
+    ELEGANT_SERIF(
+        label = "Elegant Serif",
+        subtitle = "High-contrast magazine serif",
+        defaultFont = ClockFontFamily.PLAYFAIR,
+        defaultWeight = 700,
+        defaultHeightScale = 1.06f,
+        defaultWidthScale = 1.0f,
+        defaultLetterSpacingSp = -1.0f,
+        defaultSizeSp = 104f,
+    ),
+    SPLIT_COLOR(
+        label = "Split Color",
+        subtitle = "Independent hour & minute accents",
+        defaultFont = ClockFontFamily.POPPINS,
+        defaultWeight = 800,
+        defaultHeightScale = 1.04f,
+        defaultWidthScale = 1.0f,
+        defaultLetterSpacingSp = -2.2f,
+        defaultSizeSp = 110f,
+        useSplitColors = true,
+    ),
+    GRADIENT_ACCENT(
+        label = "Gradient Accent",
+        subtitle = "Luminous vertical color blend",
+        defaultFont = ClockFontFamily.MANROPE,
+        defaultWeight = 800,
+        defaultHeightScale = 1.06f,
+        defaultWidthScale = 1.0f,
+        defaultLetterSpacingSp = -2.0f,
+        defaultSizeSp = 112f,
+        useGradient = true,
+    ),
+    PREMIUM_MINIMAL(
+        label = "Premium Minimal",
+        subtitle = "Refined slender stacked glass look",
+        defaultFont = ClockFontFamily.DM_SANS,
+        defaultWeight = 300,
+        defaultHeightScale = 1.12f,
+        defaultWidthScale = 0.98f,
+        defaultLetterSpacingSp = 0.5f,
+        defaultSizeSp = 112f,
+        defaultOpacity = 0.84f,
+        isStacked = true,
+    ),
 }
 
 enum class ClockAlign(val label: String) {
@@ -44,11 +179,11 @@ enum class ClockAlign(val label: String) {
 }
 
 enum class DateFormatOption(val label: String, val pattern: String) {
-    SHORT_DAY("Mon, Dec 29", "EEE, MMM d"),
-    FULL_DAY("Monday, December 29", "EEEE, MMMM d"),
-    NUMERIC("29 / 12 / 2026", "dd / MM / yyyy"),
-    DAY_FIRST("29 Dec", "d MMM"),
-    DAY_WEEKDAY("Dec 29 · Mon", "MMM d · EEE"),
+    SHORT_DAY("Tue Apr 1", "EEE MMM d"),
+    FULL_DAY("Tuesday, April 1", "EEEE, MMMM d"),
+    NUMERIC("01 / 04 / 2027", "dd / MM / yyyy"),
+    DAY_FIRST("1 Apr", "d MMM"),
+    DAY_WEEKDAY("Apr 1 · Tue", "MMM d · EEE"),
 }
 
 enum class ClockColorMode(val label: String, val previewHex: Long) {
@@ -56,6 +191,8 @@ enum class ClockColorMode(val label: String, val previewHex: Long) {
     WHITE("White", 0xFFFFFFFF),
     BLUSH_ROSE("Blush Pink", 0xFFFFDCE8),
     ICE_BLUE("Ice Blue", 0xFFCCE7FF),
+    ELECTRIC_BLUE("Electric Blue", 0xFF3B82F6),
+    CORAL_RED("Coral Red", 0xFFFF5A5F),
     SOFT_GOLD("Warm Gold", 0xFFFFE6B8),
     MINT_FROST("Mint Frost", 0xFFCCF5E8),
     ACCENT("Theme Accent", 0xFF2E7DFF),
@@ -101,6 +238,58 @@ enum class AspectRatioPreset(val label: String, val ratioWidth: Float, val ratio
 }
 
 @Serializable
+data class CaptionField(
+    val id: String,
+    val label: String,
+    val value: String,
+    val visible: Boolean = true,
+    val labelColorHex: Long = 0xFF93C5FD,
+    val textColorHex: Long = 0xFFFFFFFF,
+)
+
+@Serializable
+data class CaptionTagConfig(
+    val enabled: Boolean = false,
+    val fields: List<CaptionField> = defaultFields(),
+    val offsetX: Float = 0.06f,
+    val offsetY: Float = 0.72f,
+    val textSizeSp: Float = 13f,
+    val labelSizeSp: Float = 9.5f,
+    val fontFamily: ClockFontFamily = ClockFontFamily.INTER,
+    val alignment: ClockAlign = ClockAlign.START,
+    val letterSpacingSp: Float = 0.3f,
+    val opacity: Float = 0.94f,
+    val backgroundVisible: Boolean = true,
+    val backgroundColorHex: Long = 0xFF0A1426,
+    val cornerRadiusDp: Float = 16f,
+    val fieldSpacingDp: Float = 10f,
+) {
+    fun hasVisibleContent(): Boolean =
+        enabled && fields.any { it.visible && (it.label.isNotBlank() || it.value.isNotBlank()) }
+
+    companion object {
+        fun defaultFields(): List<CaptionField> = listOf(
+            CaptionField(
+                id = "field_primary",
+                label = "TITLE",
+                value = "",
+                visible = true,
+                labelColorHex = 0xFF93C5FD,
+                textColorHex = 0xFFFFFFFF,
+            ),
+            CaptionField(
+                id = "field_secondary",
+                label = "NOTE",
+                value = "",
+                visible = true,
+                labelColorHex = 0xFFCBD5E1,
+                textColorHex = 0xFFE2E8F0,
+            ),
+        )
+    }
+}
+
+@Serializable
 data class WallpaperItem(
     val id: String,
     val title: String,
@@ -114,7 +303,9 @@ data class WallpaperItem(
     val recommendedMode: String = SegmentationMode.AUTO.name,
     val defaultClockYOffset: Float = 0.0f,
     val defaultSubjectScale: Float = 1.0f,
-    val defaultClockSizeSp: Float = 112f,
+    val defaultClockSizeSp: Float = 124f,
+    val isOnlineDownloaded: Boolean = false,
+    val attributionText: String = "",
 )
 
 @Serializable
@@ -165,34 +356,42 @@ data class DepthConfig(
     // Target phone aspect ratio & editor guides
     val targetAspectRatio: AspectRatioPreset = AspectRatioPreset.DEVICE,
     val showSafeAreaGuides: Boolean = true,
-    // Clock typography (normalized to 390 design width)
-    val clockStyle: ClockStylePreset = ClockStylePreset.CLASSIC_DEPTH,
-    val clockFont: ClockFontFamily = ClockFontFamily.INTER,
-    val clockSizeSp: Float = 112f,
-    val clockWeightValue: Int = 700,
+    // Clock typography — TALL_ELEGANT is the default style for new installs
+    val clockStyle: ClockStylePreset = ClockStylePreset.TALL_ELEGANT,
+    val clockFont: ClockFontFamily = ClockFontFamily.BEBAS_NEUE,
+    val clockSizeSp: Float = 128f,
+    val clockWeightValue: Int = 400,
+    val clockMinuteWeightValue: Int = 400,
     val clockOffsetX: Float = 0f,
     val clockOffsetY: Float = 0.0f,
-    val clockOpacity: Float = 0.90f,
-    val clockLetterSpacingSp: Float = -2.0f,
-    val clockWidthScale: Float = 1.0f,
-    val clockHeightScale: Float = 1.0f,
+    val clockOpacity: Float = 0.86f,
+    val clockLetterSpacingSp: Float = -1.2f,
+    val clockWidthScale: Float = 0.98f,
+    val clockHeightScale: Float = 1.48f,
     val clockLineHeightFactor: Float = 0.86f,
     val clockAlign: ClockAlign = ClockAlign.CENTER,
     val clockColorMode: ClockColorMode = ClockColorMode.WHITE,
+    val clockMinuteColorMode: ClockColorMode = ClockColorMode.ELECTRIC_BLUE,
+    val clockUseSplitColors: Boolean = false,
+    val clockGradientStartHex: Long = 0xFFFFFFFF,
+    val clockGradientEndHex: Long = 0xFF60A5FA,
     val use24HourFormat: Boolean = true,
     val showSeconds: Boolean = false,
     val showDate: Boolean = true,
     val dateFormat: DateFormatOption = DateFormatOption.SHORT_DAY,
-    // Optional weather & caption
+    val dateColorMode: ClockColorMode = ClockColorMode.WHITE,
+    val dateSizeSp: Float = 18.5f,
+    // Optional weather & advanced customizable caption tag
     val showWeatherWidget: Boolean = false,
     val weatherCityLabel: String = "",
     val weatherLat: Double = 0.0,
     val weatherLon: Double = 0.0,
     val showCaptionTag: Boolean = false,
     val captionText: String = "",
-    // Photo & background adjustments
+    val captionConfig: CaptionTagConfig = CaptionTagConfig(),
+    // Photo & background adjustments (0 dim preserves exact original photo brightness/contrast)
     val backgroundBlurRadius: Float = 0f,
-    val backgroundDimAlpha: Float = 0.06f,
+    val backgroundDimAlpha: Float = 0.0f,
     val bgBrightness: Float = 0f, // -0.5..0.5
     val bgContrast: Float = 1.0f, // 0.6..1.6
     val bgSaturation: Float = 1.0f, // 0.0..1.8
@@ -213,10 +412,10 @@ data class DepthConfig(
     val showSwipeUnlockHint: Boolean = true,
     val showLockScreenShortcuts: Boolean = true,
     val favoriteWallpaperIds: Set<String> = emptySet(),
-    // Theme & Processing
+    // Theme & Processing (2160px keeps portrait wallpapers razor sharp on modern screens)
     val themePalette: AppThemePalette = AppThemePalette.BLUE,
     val appearanceMode: AppearanceMode = AppearanceMode.DARK,
-    val maxProcessingSizePx: Int = 1080,
+    val maxProcessingSizePx: Int = 2160,
 )
 
 data class TargetDeviceMetrics(

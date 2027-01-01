@@ -31,6 +31,7 @@ import com.example.data.model.DepthConfig
 import com.example.data.model.DepthProcessingState
 import com.example.notifications.LockNotificationItem
 import com.example.notifications.NotificationRepository
+import com.example.system.CallStateMonitor
 import com.example.system.LockScreenPermissions
 import com.example.system.rememberBatteryStatus
 import com.example.system.rememberCarrierStatus
@@ -39,14 +40,14 @@ import com.example.ui.theme.PDDepthTheme
 /**
  * Full-screen 3D Depth Custom Lock Screen Activity.
  *
- * Safe power-button & wake behavior:
+ * Safe power-button, wake, and incoming-call behavior:
  * - NEVER requests screen wake (`setTurnScreenOn(false)`, `FLAG_TURN_SCREEN_ON` cleared).
- *   The OS / user's physical Power Button remains solely responsible for waking or sleeping
- *   the display.
+ * - Immediately yields and finishes silently if an incoming, ringing, active, or VoIP call
+ *   is present so the native Android call and emergency UI is ALWAYS visible.
  * - Uses `setShowWhenLocked(true)` / `FLAG_SHOW_WHEN_LOCKED` to render over Keyguard when
  *   the screen is legitimately woken by the user.
  * - Reads immediately from [LockScreenSessionCache] for zero loading flash.
- * - NEVER replaces, fakes, or bypasses secure Android/Samsung Keyguard (PIN/pattern/password/fingerprint).
+ * - NEVER replaces, fakes, or bypasses secure Android Keyguard (PIN/pattern/password/biometrics).
  * - Tapping a notification card safely delegates to [KeyguardManager.requestDismissKeyguard] when
  *   locked and fires the real notification [PendingIntent] after authentication succeeds.
  */
@@ -54,6 +55,7 @@ class LockScreenActivity : ComponentActivity() {
 
     private var isTestMode = false
     private var dismissReceiverRegistered = false
+    private var callStateMonitor: CallStateMonitor? = null
     private var notifGrantedState = mutableStateOf(false)
     private var keyguardSecureState = mutableStateOf(false)
 
@@ -69,10 +71,17 @@ class LockScreenActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         isTestMode = intent?.getBooleanExtra(EXTRA_TEST_MODE, false) ?: false
 
+        // Critical: never render on top of an incoming, ringing, or active call.
+        if (CallStateMonitor.isCallActiveOrRinging(this)) {
+            finishSilently()
+            return
+        }
+
         applyLockScreenWindowFlags()
         enableEdgeToEdge()
         hideSystemNavigationChrome()
         registerFinishReceiver()
+        startCallStateObserver()
         refreshSystemFlags()
 
         val app = application as PDDepthApplication
@@ -192,6 +201,10 @@ class LockScreenActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (CallStateMonitor.isCallActiveOrRinging(this)) {
+            finishSilently()
+            return
+        }
         isTestMode = intent.getBooleanExtra(EXTRA_TEST_MODE, isTestMode)
         applyLockScreenWindowFlags()
         refreshSystemFlags()
@@ -199,16 +212,32 @@ class LockScreenActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (CallStateMonitor.isCallActiveOrRinging(this)) {
+            finishSilently()
+            return
+        }
         hideSystemNavigationChrome()
         refreshSystemFlags()
     }
 
     override fun onDestroy() {
+        callStateMonitor?.stopObserving()
+        callStateMonitor = null
         if (dismissReceiverRegistered) {
             runCatching { unregisterReceiver(finishReceiver) }
             dismissReceiverRegistered = false
         }
         super.onDestroy()
+    }
+
+    private fun startCallStateObserver() {
+        val monitor = CallStateMonitor(this)
+        callStateMonitor = monitor
+        monitor.startObserving { blocking ->
+            if (blocking) {
+                finishSilently()
+            }
+        }
     }
 
     private fun refreshSystemFlags() {

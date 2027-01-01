@@ -41,6 +41,7 @@ import com.example.data.model.AppThemePalette
 import com.example.data.model.AppearanceMode
 import com.example.data.model.DepthConfig
 import com.example.ui.components.PdBrandBadge
+import com.example.ui.components.PdGlowingCard
 
 private val referencePalettes = listOf(
     AppThemePalette.BLUE,
@@ -158,10 +159,8 @@ fun ThemeScreen(
 
             // Color Dot Radio List matching Reference Panel 8
             item {
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = cs.surface,
-                    border = BorderStroke(1.dp, cs.outlineVariant),
+                PdGlowingCard(
+                    cornerRadius = 18.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column {

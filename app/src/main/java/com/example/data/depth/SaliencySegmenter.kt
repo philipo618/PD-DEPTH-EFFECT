@@ -22,7 +22,7 @@ object SaliencySegmenter {
         val pixels = IntArray(size)
         bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
 
-        // Work at a compact analysis resolution for fast S9+ execution.
+        // Work at a compact analysis resolution for fast cross-device execution.
         val targetMax = 256
         val scale = if (max(width, height) > targetMax) {
             targetMax.toFloat() / max(width, height).toFloat()

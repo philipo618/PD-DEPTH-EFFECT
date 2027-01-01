@@ -109,9 +109,9 @@ class WallpaperRepository(
         }
     }
 
-    suspend fun loadPreviewBitmapFromUri(uri: Uri, maxDimPx: Int = 1440): Bitmap? =
+    suspend fun loadPreviewBitmapFromUri(uri: Uri, maxDimPx: Int = 2400): Bitmap? =
         withContext(Dispatchers.IO) {
-            val tempFile = File(context.cacheDir, "import_preview_tmp.jpg")
+            val tempFile = File(context.cacheDir, "import_preview_tmp.bin")
             if (!BitmapProcessor.copyUriToInternalFile(context, uri, tempFile)) return@withContext null
             val bm = BitmapProcessor.decodeSampledFile(tempFile, maxDimPx)
             tempFile.delete()
@@ -129,14 +129,25 @@ class WallpaperRepository(
         } else {
             "user_${UUID.randomUUID().toString().take(8)}"
         }
-        val destFile = File(userWallpapersDir, "$id.jpg")
-        val tempFile = File(userWallpapersDir, "$id.jpg.tmp")
+
+        // Preserve unmodified original source file for non-destructive future re-crops.
+        val originalFile = File(userWallpapersDir, "${id}_original.bin")
+        if (sourceUri != null && !originalFile.exists()) {
+            BitmapProcessor.copyUriToInternalFile(context, sourceUri, originalFile)
+        }
+
+        // Save cropped output losslessly as PNG so sharp edges, gradients, and colors never degrade.
+        val destFile = File(userWallpapersDir, "$id.png")
+        val legacyJpg = File(userWallpapersDir, "$id.jpg")
+        val tempFile = File(userWallpapersDir, "$id.png.tmp")
         val saved = try {
             tempFile.outputStream().use { fos ->
-                croppedBitmap.compress(Bitmap.CompressFormat.JPEG, 92, fos)
+                croppedBitmap.compress(Bitmap.CompressFormat.PNG, 100, fos)
             }
             if (destFile.exists()) destFile.delete()
-            tempFile.renameTo(destFile)
+            val ok = tempFile.renameTo(destFile)
+            if (ok && legacyJpg.exists()) legacyJpg.delete()
+            ok
         } catch (_: Exception) {
             if (tempFile.exists()) tempFile.delete()
             false
@@ -146,13 +157,14 @@ class WallpaperRepository(
         val item = WallpaperItem(
             id = id,
             title = label,
-            subtitle = "${croppedBitmap.width}×${croppedBitmap.height} · Local photo",
+            subtitle = "${croppedBitmap.width}×${croppedBitmap.height} · Lossless local",
             isBundled = false,
             localFilePath = destFile.absolutePath,
             sourceUriString = sourceUri?.toString(),
             widthPx = croppedBitmap.width,
             heightPx = croppedBitmap.height,
             recommendedMode = SegmentationMode.AUTO.name,
+            isOnlineDownloaded = false,
         )
 
         val existing = decodeCustomList(preferencesRepository.customWallpapersJsonFlow.first())
@@ -165,13 +177,29 @@ class WallpaperRepository(
         item
     }
 
+    /**
+     * Loads the highest-resolution unmodified original file for re-cropping if available.
+     */
+    suspend fun loadOriginalWallpaperBitmap(item: WallpaperItem, maxDimPx: Int = 2560): Bitmap? =
+        withContext(Dispatchers.IO) {
+            val origFile = File(userWallpapersDir, "${item.id}_original.bin")
+            if (origFile.exists() && origFile.length() > 0L) {
+                BitmapProcessor.decodeSampledFile(origFile, maxDimPx)?.let { return@withContext it }
+            }
+            item.localFilePath?.let { path ->
+                val f = File(path)
+                if (f.exists()) return@withContext BitmapProcessor.decodeSampledFile(f, maxDimPx)
+            }
+            null
+        }
+
     suspend fun saveProjectThumbnail(projectId: String, bitmap: Bitmap): String? =
         withContext(Dispatchers.IO) {
             val file = File(thumbsDir, "${projectId}.jpg")
             val scaled = Bitmap.createScaledBitmap(bitmap, 270, 540, true)
             val ok = try {
                 file.outputStream().use { out ->
-                    scaled.compress(Bitmap.CompressFormat.JPEG, 82, out)
+                    scaled.compress(Bitmap.CompressFormat.JPEG, 86, out)
                 }
                 true
             } catch (_: Exception) {
@@ -192,7 +220,7 @@ class WallpaperRepository(
         withContext(Dispatchers.IO) {
             takePersistableReadPermission(uri)
             val id = "user_${UUID.randomUUID().toString().take(8)}"
-            val destFile = File(userWallpapersDir, "$id.jpg")
+            val destFile = File(userWallpapersDir, "$id.bin")
             if (!BitmapProcessor.copyUriToInternalFile(context, uri, destFile)) return@withContext null
 
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -202,7 +230,7 @@ class WallpaperRepository(
                 id = id,
                 title = label,
                 subtitle = if (bounds.outWidth > 0) {
-                    "${bounds.outWidth}×${bounds.outHeight} · Local photo"
+                    "${bounds.outWidth}×${bounds.outHeight} · Original photo"
                 } else {
                     "Imported from Gallery"
                 },
@@ -218,15 +246,60 @@ class WallpaperRepository(
             item
         }
 
+    suspend fun registerDownloadedWallpaperFile(
+        file: File,
+        title: String,
+        sourceAttribution: String,
+        sourceUrl: String,
+        widthPx: Int,
+        heightPx: Int,
+    ): WallpaperItem? = withContext(Dispatchers.IO) {
+        if (!file.exists() || file.length() <= 0L) return@withContext null
+        val id = "online_${UUID.randomUUID().toString().take(8)}"
+        val ext = file.extension.ifBlank { "jpg" }.lowercase()
+        val destFile = File(userWallpapersDir, "$id.$ext")
+        val copied = runCatching {
+            file.copyTo(destFile, overwrite = true)
+            destFile.exists() && destFile.length() > 0L
+        }.getOrDefault(false)
+        if (!copied) return@withContext null
+
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(destFile.absolutePath, bounds)
+        val w = if (bounds.outWidth > 0) bounds.outWidth else widthPx
+        val h = if (bounds.outHeight > 0) bounds.outHeight else heightPx
+
+        val item = WallpaperItem(
+            id = id,
+            title = title.take(36),
+            subtitle = buildString {
+                if (w > 0 && h > 0) append("${w}×${h} · ")
+                append(sourceAttribution.ifBlank { "Downloaded" })
+            },
+            isBundled = false,
+            localFilePath = destFile.absolutePath,
+            sourceUriString = sourceUrl,
+            widthPx = w,
+            heightPx = h,
+            recommendedMode = SegmentationMode.AUTO.name,
+            isOnlineDownloaded = true,
+            attributionText = sourceAttribution,
+        )
+        val existing = decodeCustomList(preferencesRepository.customWallpapersJsonFlow.first())
+        preferencesRepository.saveCustomWallpapersJson(json.encodeToString(listOf(item) + existing))
+        item
+    }
+
     suspend fun deleteUserWallpaper(id: String) = withContext(Dispatchers.IO) {
         val existing = decodeCustomList(preferencesRepository.customWallpapersJsonFlow.first())
         val target = existing.find { it.id == id }
         if (target?.localFilePath != null) {
-            File(target.localFilePath).delete()
+            runCatching { File(target.localFilePath).delete() }
         }
+        runCatching { File(userWallpapersDir, "${id}_original.bin").delete() }
         val uriStr = target?.sourceUriString
         val remaining = existing.filterNot { it.id == id }
-        if (uriStr != null && remaining.none { it.sourceUriString == uriStr }) {
+        if (uriStr != null && uriStr.startsWith("content://") && remaining.none { it.sourceUriString == uriStr }) {
             try {
                 context.contentResolver.releasePersistableUriPermission(
                     Uri.parse(uriStr),

@@ -26,7 +26,7 @@ import kotlin.math.roundToInt
 /**
  * Orchestrates on-device foreground extraction, alpha refinement, feathering,
  * edge decontamination (de-halo), manual touch-up masks, and disk caching
- * optimized for Samsung Galaxy S9+ (Android 10 / API 29).
+ * across Android 7–16+ devices while preserving full display image sharpness.
  */
 class DepthSegmentationEngine(
     private val context: Context,
@@ -55,8 +55,9 @@ class DepthSegmentationEngine(
         onProgress: (stage: String, progress: Float) -> Unit = { _, _ -> },
     ): DepthProcessingState = withContext(Dispatchers.Default) {
         val startMs = System.currentTimeMillis()
-        onProgress("Loading image…", 0.12f)
-        val baseBitmap = loadWallpaperBitmap(item, maxSizePx)
+        val displayMaxPx = maxSizePx.coerceIn(1440, 2560)
+        onProgress("Loading high-res image…", 0.12f)
+        val baseBitmap = loadWallpaperBitmap(item, displayMaxPx)
             ?: return@withContext DepthProcessingState.Error("Unable to load wallpaper image.")
 
         val autoClockDark = BitmapProcessor.shouldUseDarkClockText(baseBitmap)
@@ -72,7 +73,7 @@ class DepthSegmentationEngine(
         val manualFile = File(manualOverrideDir, "${item.id}_manual.png")
         val hasManualEdits = manualFile.exists() && manualFile.length() > 0L
 
-        val cacheKey = buildCacheKey(item.id, mode, threshold, featherPx, edgeDecontamination, maxSizePx)
+        val cacheKey = buildCacheKey(item.id, mode, threshold, featherPx, edgeDecontamination, displayMaxPx)
         val cachedMaskFile = File(cacheDir, "$cacheKey.png")
 
         // Instant cached reuse — never re-runs expensive ML Kit on screen wake
@@ -103,39 +104,52 @@ class DepthSegmentationEngine(
             )
         }
 
+        // Run segmentation on a fast, memory-safe working copy while keeping the
+        // display & foreground cutout bitmap at full target resolution.
+        val workMaxPx = 960
+        val workBitmap: Bitmap = if (max(baseBitmap.width, baseBitmap.height) > workMaxPx) {
+            val scale = workMaxPx.toFloat() / max(baseBitmap.width, baseBitmap.height).toFloat()
+            val ww = max(1, (baseBitmap.width * scale).roundToInt())
+            val wh = max(1, (baseBitmap.height * scale).roundToInt())
+            Bitmap.createScaledBitmap(baseBitmap, ww, wh, true)
+        } else {
+            baseBitmap
+        }
+
         try {
             var engineName = "ML Kit Portrait"
-            var maskFloats: FloatArray? = null
+            var workMask: FloatArray? = null
             var coverage = 0
 
             val tryMlKit = mode == SegmentationMode.PORTRAIT_ML || mode == SegmentationMode.AUTO
             if (tryMlKit) {
                 coroutineContext.ensureActive()
                 onProgress("Analyzing subject (ML Kit)…", 0.36f)
-                val mlResult = runMlKitSelfieSegmentation(baseBitmap)
+                val mlResult = runMlKitSelfieSegmentation(workBitmap)
                 if (mlResult != null) {
                     val mlCoverage = computeCoveragePercent(mlResult, threshold)
                     if (mlCoverage in 5..91) {
-                        maskFloats = mlResult
+                        workMask = mlResult
                         coverage = mlCoverage
                         engineName = "ML Kit Selfie Segmentation"
                     }
                 }
             }
 
-            if (maskFloats == null && mode != SegmentationMode.PORTRAIT_ML) {
+            if (workMask == null && mode != SegmentationMode.PORTRAIT_ML) {
                 coroutineContext.ensureActive()
                 onProgress("Running object saliency pass…", 0.56f)
-                val saliency = SaliencySegmenter.extractConfidenceMask(baseBitmap)
+                val saliency = SaliencySegmenter.extractConfidenceMask(workBitmap)
                 val salCoverage = computeCoveragePercent(saliency, threshold)
                 if (salCoverage in 5..88) {
-                    maskFloats = saliency
+                    workMask = saliency
                     coverage = salCoverage
                     engineName = "Smart Subject Saliency"
                 }
             }
 
-            if (maskFloats == null) {
+            if (workMask == null) {
+                if (workBitmap !== baseBitmap) workBitmap.recycle()
                 baseBitmap.recycle()
                 return@withContext DepthProcessingState.Fallback(
                     reason = "No isolated foreground subject detected. Use Refine Mask to paint one manually.",
@@ -143,17 +157,26 @@ class DepthSegmentationEngine(
                 )
             }
 
+            // Upsample smooth confidence mask onto full high-resolution bitmap
+            val fullMask = if (workBitmap.width == baseBitmap.width && workBitmap.height == baseBitmap.height) {
+                workMask
+            } else {
+                upsampleFloatMask(workMask, workBitmap.width, workBitmap.height, baseBitmap.width, baseBitmap.height)
+            }
+            if (workBitmap !== baseBitmap) workBitmap.recycle()
+
             coroutineContext.ensureActive()
             onProgress("Refining edges…", 0.78f)
+            val scaledFeather = featherPx * (max(baseBitmap.width, baseBitmap.height) / 1080f).coerceIn(1f, 2f)
             val refinedMask = refineAndFeatherMask(
-                confidence = maskFloats,
+                confidence = fullMask,
                 width = baseBitmap.width,
                 height = baseBitmap.height,
                 threshold = threshold,
-                featherPx = featherPx,
+                featherPx = scaledFeather,
             )
 
-            onProgress("Building foreground layer…", 0.90f)
+            onProgress("Building crisp foreground layer…", 0.90f)
             val foregroundCutout = composeForegroundCutout(
                 source = baseBitmap,
                 alphaMask = refinedMask,
@@ -178,12 +201,15 @@ class DepthSegmentationEngine(
                 fromCache = false,
             )
         } catch (ce: CancellationException) {
+            if (workBitmap !== baseBitmap) workBitmap.recycle()
             baseBitmap.recycle()
             throw ce
         } catch (_: OutOfMemoryError) {
+            if (workBitmap !== baseBitmap) workBitmap.recycle()
             baseBitmap.recycle()
             DepthProcessingState.Error("Low memory while processing image. Lower resolution in Settings.")
         } catch (_: Exception) {
+            if (workBitmap !== baseBitmap) workBitmap.recycle()
             baseBitmap.recycle()
             DepthProcessingState.Fallback(
                 reason = "Segmentation could not complete; showing standard wallpaper. Try Refine Mask.",
