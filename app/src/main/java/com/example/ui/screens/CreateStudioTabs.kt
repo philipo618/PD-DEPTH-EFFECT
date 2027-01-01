@@ -265,7 +265,7 @@ internal fun ClockTabContent(
         }
 
         StudioSectionCard("Precision Dimensions & Position") {
-            LabeledSlider("Height Stretch", "${(cfg.clockHeightScale * 100).roundToInt()}%", cfg.clockHeightScale, 0.70f..1.75f) { v ->
+            LabeledSlider("Height Stretch", "${(cfg.clockHeightScale * 100).roundToInt()}%", cfg.clockHeightScale, 0.70f..2.10f) { v ->
                 onUpdateConfig(false) { it.copy(clockHeightScale = v) }
             }
             LabeledSlider("Width Scale", "${(cfg.clockWidthScale * 100).roundToInt()}%", cfg.clockWidthScale, 0.68f..1.35f) { v ->

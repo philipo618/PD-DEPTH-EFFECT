@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -44,7 +45,6 @@ import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.ViewInAr
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,9 +52,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,18 +63,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.data.model.DepthConfig
 import com.example.data.model.SceneEffectMode
 import com.example.system.LockScreenPermissions
 import com.example.system.LockScreenStatusSnapshot
 import com.example.ui.components.PdBrandBadge
+import com.example.ui.components.PdBubbleInsetRow
+import com.example.ui.components.PdBubbleSwitch
 import com.example.ui.components.PdGlowingCard
 import com.example.ui.components.PdGlowingIconTile
 import com.example.ui.components.PdWordmarkLogo
@@ -101,6 +107,7 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val cs = MaterialTheme.colorScheme
+    val isDark = cs.background.luminance() < 0.35f
     val cacheKb = (cacheSizeBytes / 1024L).coerceAtLeast(0L)
     var searchOpen by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
@@ -218,18 +225,18 @@ fun SettingsScreen(
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        // ── Header matching Reference Image 2: ← Settings   🔍 ──────────────
+        // ── Header over diagonal aurora streak: ← Settings   🔍 ──────────────
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 4.dp, end = 6.dp, top = 8.dp, bottom = 4.dp),
+                .padding(start = 6.dp, end = 8.dp, top = 8.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onNavigateBack, modifier = Modifier.testTag("settings_back_button")) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                     contentDescription = "Back",
-                    tint = cs.primary,
+                    tint = Color(0xFF38A5FF),
                 )
             }
             if (searchOpen) {
@@ -253,7 +260,7 @@ fun SettingsScreen(
                 Text(
                     text = "Settings",
                     style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.ExtraBold,
                     color = cs.onBackground,
                     modifier = Modifier.weight(1f),
                 )
@@ -264,15 +271,15 @@ fun SettingsScreen(
         }
 
         LazyColumn(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
             modifier = Modifier.weight(1f).fillMaxWidth(),
         ) {
-            // ── Real App Identity Header Card (No fake profile or PRO badge) ─
+            // ── Glossy Identity Bubble Card (Real app badge, no fake profile/PRO) ─
             item {
                 PdGlowingCard(
-                    cornerRadius = 22.dp,
-                    borderColor = ElectricBlue.copy(alpha = 0.42f),
+                    cornerRadius = 24.dp,
+                    borderColor = Color(0xFF4B9EFF),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { showAboutDialog = true },
@@ -284,85 +291,104 @@ fun SettingsScreen(
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .size(60.dp)
+                                .size(66.dp)
+                                .shadow(
+                                    elevation = 12.dp,
+                                    shape = CircleShape,
+                                    ambientColor = ElectricBlue,
+                                    spotColor = Color(0xFF38BDF8),
+                                )
                                 .clip(CircleShape)
-                                .background(Color(0xFF0A1D3D)),
+                                .background(
+                                    Brush.radialGradient(
+                                        listOf(Color(0xFF194B9B), Color(0xFF071630))
+                                    )
+                                )
+                                .border(
+                                    width = 2.dp,
+                                    brush = Brush.verticalGradient(
+                                        listOf(Color(0xFF8CD0FF), Color(0xFF1E6DFF))
+                                    ),
+                                    shape = CircleShape,
+                                ),
                         ) {
-                            PdBrandBadge(size = 54.dp, cornerRadius = 27.dp)
+                            PdBrandBadge(size = 56.dp, cornerRadius = 28.dp)
                         }
                         Spacer(modifier = Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "PD Depth Effect",
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.ExtraBold,
                                 color = cs.onSurface,
                             )
                             Text(
-                                text = "by Philipo Dickson · v${BuildConfig.VERSION_NAME}",
+                                text = "Philipo Dickson · v${BuildConfig.VERSION_NAME}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = cs.onSurfaceVariant,
                             )
-                            Spacer(modifier = Modifier.height(4.dp))
+                            Spacer(modifier = Modifier.height(6.dp))
                             val badgeColor = when {
                                 lockScreenStatus.screenWakeReady -> EmeraldStatus
                                 config.lockScreenEnabled -> Color(0xFFF59E0B)
-                                else -> ElectricBlue
+                                else -> Color(0xFF38A5FF)
                             }
                             Surface(
                                 shape = RoundedCornerShape(50),
-                                color = badgeColor.copy(alpha = 0.16f),
-                                border = BorderStroke(0.75.dp, badgeColor.copy(alpha = 0.45f)),
+                                color = badgeColor.copy(alpha = 0.18f),
+                                border = BorderStroke(0.9.dp, badgeColor.copy(alpha = 0.58f)),
                             ) {
                                 Text(
                                     text = lockScreenStatus.overallStatusLabel,
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
+                                    fontWeight = FontWeight.Bold,
                                     color = badgeColor,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
                                 )
                             }
                         }
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                             contentDescription = null,
-                            tint = cs.onSurfaceVariant,
+                            tint = Color(0xFFBBD7FF),
                         )
                     }
                 }
             }
 
-            // ── Grouped Card 1: App Preferences ──────────────────────────────
+            // ── Grouped Bubble Card 1: App Preferences ────────────────────────
             item {
                 PdGlowingCard(
-                    cornerRadius = 20.dp,
+                    cornerRadius = 22.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(12.dp),
+                    ) {
                         GroupHeaderRow(icon = Icons.Rounded.Settings, tint = Color(0xFF60A5FA), title = "App Preferences")
 
                         if (matches("Depth Effect 3D segmentation")) {
                             GroupedToggleRow(
                                 icon = Icons.Rounded.Layers,
-                                iconColor = Color(0xFF3B82F6),
+                                iconColor = Color(0xFF2B8DFF),
                                 title = "Depth Effect",
-                                subtitle = "Enable 3D subject layering behind clock",
+                                subtitle = "Enable 3D depth and layering",
                                 checked = config.depthEffectEnabled,
                                 onCheckedChange = { enabled ->
                                     onUpdateConfig { it.copy(depthEffectEnabled = enabled) }
                                 },
                                 testTag = "settings_depth_toggle",
                             )
-                            GroupDivider()
                         }
 
                         if (matches("Parallax Motion tilt 3D")) {
                             val parallaxOn = config.sceneEffectMode != SceneEffectMode.STATIC
                             GroupedToggleRow(
                                 icon = Icons.Rounded.ViewInAr,
-                                iconColor = Color(0xFFA855F7),
+                                iconColor = Color(0xFF4F8BFF),
                                 title = "Parallax Motion",
-                                subtitle = "Smooth motion on device tilt",
+                                subtitle = "Smooth motion on device move",
                                 checked = parallaxOn,
                                 onCheckedChange = { enabled ->
                                     onUpdateConfig {
@@ -373,7 +399,6 @@ fun SettingsScreen(
                                 },
                                 testTag = "settings_parallax_toggle",
                             )
-                            GroupDivider()
                         }
 
                         if (matches("Clock Style Styles Fonts")) {
@@ -385,39 +410,36 @@ fun SettingsScreen(
                                 onClick = onOpenFonts,
                                 testTag = "settings_open_fonts",
                             )
-                            GroupDivider()
                         }
 
                         if (matches("Themes light dark color palette")) {
                             GroupedNavRow(
                                 icon = Icons.Rounded.Palette,
-                                iconColor = Color(0xFF6366F1),
+                                iconColor = Color(0xFF7B6CFF),
                                 title = "Themes",
                                 subtitle = "${config.appearanceMode.label} mode · ${config.themePalette.label}",
                                 onClick = onOpenTheme,
                                 testTag = "settings_open_theme",
                             )
-                            GroupDivider()
                         }
 
                         if (matches("Wallpaper background library online")) {
                             GroupedNavRow(
                                 icon = Icons.Rounded.PhotoLibrary,
-                                iconColor = Color(0xFF14B8A6),
+                                iconColor = Color(0xFF14D8B4),
                                 title = "Wallpaper",
-                                subtitle = "Browse local & online backgrounds",
+                                subtitle = "Select local or online wallpaper",
                                 onClick = onOpenLibrary,
                                 testTag = "settings_open_library",
                             )
-                            GroupDivider()
                         }
 
                         if (matches("Customize editor caption")) {
                             GroupedNavRow(
                                 icon = Icons.Rounded.PlayArrow,
                                 iconColor = EmeraldStatus,
-                                title = "Customize Studio & Live Test",
-                                subtitle = "Clock, caption tag & instant preview",
+                                title = "Customize Studio",
+                                subtitle = "Clock, captions & live preview",
                                 onClick = onOpenCustomize,
                                 testTag = "settings_open_customize",
                             )
@@ -426,13 +448,16 @@ fun SettingsScreen(
                 }
             }
 
-            // ── Grouped Card 2: Advanced Settings ────────────────────────────
+            // ── Grouped Bubble Card 2: Advanced Settings ──────────────────────
             item {
                 PdGlowingCard(
-                    cornerRadius = 20.dp,
+                    cornerRadius = 22.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(12.dp),
+                    ) {
                         GroupHeaderRow(icon = Icons.Rounded.Build, tint = Color(0xFF38BDF8), title = "Advanced Settings")
 
                         if (matches("Lock Screen Activation overlay wake boot")) {
@@ -449,39 +474,36 @@ fun SettingsScreen(
                                 onClick = onOpenActivation,
                                 testTag = "settings_open_activation",
                             )
-                            GroupDivider()
                         }
 
                         if (matches("Test Lock Screen preview")) {
                             GroupedNavRow(
                                 icon = Icons.Rounded.PlayArrow,
-                                iconColor = Color(0xFF16A34A),
+                                iconColor = Color(0xFF22C55E),
                                 title = "Test Lock Screen",
-                                subtitle = "Preview your live depth lock screen now",
+                                subtitle = "Preview your live depth lock screen",
                                 onClick = onTestLockScreen,
                                 testTag = "settings_test_lock_screen",
                             )
-                            GroupDivider()
                         }
 
                         if (matches("Torch Camera shortcuts")) {
                             GroupedToggleRow(
                                 icon = Icons.Rounded.FlashlightOn,
-                                iconColor = Color(0xFFF59E0B),
+                                iconColor = Color(0xFFFBBF24),
                                 title = "Lock Screen Shortcuts",
-                                subtitle = "Show circular Torch & Camera buttons",
+                                subtitle = "Show Torch & Camera buttons",
                                 checked = config.showLockScreenShortcuts,
                                 onCheckedChange = { enabled ->
                                     onUpdateConfig { it.copy(showLockScreenShortcuts = enabled) }
                                 },
                             )
-                            GroupDivider()
                         }
 
                         if (matches("Notifications lock screen")) {
                             GroupedToggleRow(
                                 icon = Icons.Rounded.Notifications,
-                                iconColor = Color(0xFF3B82F6),
+                                iconColor = Color(0xFF3B9CFF),
                                 title = "Notifications",
                                 subtitle = "Show notifications on lock screen",
                                 checked = config.showNotificationsOnLock,
@@ -489,15 +511,14 @@ fun SettingsScreen(
                                     onUpdateConfig { it.copy(showNotificationsOnLock = enabled) }
                                 },
                             )
-                            GroupDivider()
                         }
 
                         if (matches("Service notification minimize channel hide")) {
                             GroupedNavRow(
                                 icon = Icons.Rounded.NotificationsOff,
                                 iconColor = Color(0xFF94A3B8),
-                                title = "Minimize Service Notification",
-                                subtitle = "Lower priority or hide listener banner in Android settings",
+                                title = "Service Notification",
+                                subtitle = "Minimize or hide listener banner",
                                 onClick = {
                                     openIntent(
                                         LockScreenPermissions.buildServiceChannelSettingsIntent(context),
@@ -506,22 +527,20 @@ fun SettingsScreen(
                                 },
                                 testTag = "settings_minimize_notification",
                             )
-                            GroupDivider()
                         }
 
                         if (matches("Security Privacy permissions help")) {
                             GroupedNavRow(
                                 icon = Icons.Rounded.Shield,
-                                iconColor = Color(0xFF60A5FA),
+                                iconColor = Color(0xFF38A5FF),
                                 title = "Security & Privacy",
-                                subtitle = "Data practices & call-safety behavior",
+                                subtitle = "Manage permissions & call safety",
                                 onClick = { showPrivacyDialog = true },
                                 testTag = "settings_privacy_policy",
                             )
-                            GroupDivider()
                             GroupedNavRow(
                                 icon = Icons.AutoMirrored.Rounded.HelpOutline,
-                                iconColor = Color(0xFF38BDF8),
+                                iconColor = Color(0xFF60A5FA),
                                 title = "Help & System Status",
                                 subtitle = lockScreenStatus.androidVersionLabel,
                                 onClick = { showHelpDialog = true },
@@ -531,11 +550,11 @@ fun SettingsScreen(
                 }
             }
 
-            // ── Performance & Quality Controls ───────────────────────────────
+            // ── Image Quality & Performance Bubble Card ───────────────────────
             if (matches("Performance Quality Resolution Motion")) {
                 item {
                     PdGlowingCard(
-                        cornerRadius = 20.dp,
+                        cornerRadius = 22.dp,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(
@@ -557,11 +576,43 @@ fun SettingsScreen(
                                     2160 to "Sharp (2160)",
                                     2560 to "Ultra (2560)",
                                 ).forEach { (px, lbl) ->
-                                    FilterChip(
-                                        selected = config.maxProcessingSizePx == px,
-                                        onClick = { onUpdateConfig { it.copy(maxProcessingSizePx = px) } },
-                                        label = { Text(lbl) },
-                                    )
+                                    val selected = config.maxProcessingSizePx == px
+                                    val chipShape = RoundedCornerShape(50)
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .clip(chipShape)
+                                            .background(
+                                                if (selected) {
+                                                    Brush.verticalGradient(
+                                                        listOf(Color(0xFF33A3FF), Color(0xFF1565F5))
+                                                    )
+                                                } else if (isDark) {
+                                                    Brush.verticalGradient(
+                                                        listOf(Color(0xFF15294F), Color(0xFF0A1730))
+                                                    )
+                                                } else {
+                                                    Brush.verticalGradient(
+                                                        listOf(cs.surfaceVariant, cs.surfaceVariant)
+                                                    )
+                                                }
+                                            )
+                                            .border(
+                                                width = 1.dp,
+                                                color = if (selected) Color(0xFF9CD4FF) else cs.outlineVariant.copy(alpha = 0.55f),
+                                                shape = chipShape,
+                                            )
+                                            .clickable { onUpdateConfig { it.copy(maxProcessingSizePx = px) } }
+                                            .padding(horizontal = 14.dp, vertical = 9.dp),
+                                    ) {
+                                        Text(
+                                            text = lbl,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (selected) Color.White else cs.onSurface,
+                                        )
+                                    }
                                 }
                             }
                             ToggleRow(
@@ -570,7 +621,7 @@ fun SettingsScreen(
                                 checked = config.respectReducedMotion,
                                 onCheckedChange = { v -> onUpdateConfig { it.copy(respectReducedMotion = v) } },
                             )
-                            HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.5f))
+                            HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.35f))
                             Text(
                                 text = "Depth mask cache: $cacheKb KB",
                                 style = MaterialTheme.typography.bodySmall,
@@ -605,10 +656,11 @@ fun SettingsScreen(
                 }
             }
 
-            // ── Compact About Footer Card matching Reference Image 2 ─────────
+            // ── Compact About PD Depth Effect Bubble Card ─────────────────────
             item {
                 PdGlowingCard(
-                    cornerRadius = 18.dp,
+                    cornerRadius = 20.dp,
+                    borderColor = Color(0xFF428BFF),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { showAboutDialog = true }
@@ -621,22 +673,31 @@ fun SettingsScreen(
                         PdGlowingIconTile(
                             icon = Icons.Rounded.Info,
                             tint = Color(0xFF38BDF8),
-                            size = 34.dp,
-                            cornerRadius = 17.dp,
+                            size = 36.dp,
+                            cornerRadius = 18.dp,
                             iconSize = 18.dp,
                         )
                         Spacer(modifier = Modifier.width(10.dp))
-                        PdWordmarkLogo(fontSizeSp = 22f)
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0xFF0A1B38))
+                                .border(0.8.dp, ElectricBlue.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                                .padding(horizontal = 7.dp, vertical = 3.dp),
+                        ) {
+                            PdWordmarkLogo(fontSizeSp = 19f)
+                        }
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "About PD Depth Effect",
                                 style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = FontWeight.Bold,
                                 color = cs.onSurface,
                             )
                             Text(
-                                text = "Version ${BuildConfig.VERSION_NAME}, licenses & privacy",
+                                text = "App version ${BuildConfig.VERSION_NAME}, terms and more",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = cs.onSurfaceVariant,
                             )
@@ -644,7 +705,7 @@ fun SettingsScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                             contentDescription = null,
-                            tint = cs.onSurfaceVariant,
+                            tint = Color(0xFFBBD7FF),
                         )
                     }
                 }
@@ -661,26 +722,17 @@ private fun GroupHeaderRow(
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
     ) {
-        Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+        Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp))
         Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = title,
             style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.ExtraBold,
             color = MaterialTheme.colorScheme.onSurface,
         )
     }
-}
-
-@Composable
-private fun GroupDivider() {
-    HorizontalDivider(
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-        thickness = 0.75.dp,
-        modifier = Modifier.padding(horizontal = 14.dp),
-    )
 }
 
 @Composable
@@ -694,20 +746,26 @@ private fun GroupedNavRow(
 ) {
     val cs = MaterialTheme.colorScheme
     val mod = if (testTag != null) Modifier.testTag(testTag) else Modifier
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = mod
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 11.dp),
+    PdBubbleInsetRow(
+        cornerRadius = 16.dp,
+        accentGlow = iconColor.copy(alpha = 0.72f),
+        onClick = onClick,
+        modifier = mod,
     ) {
-        PdGlowingIconTile(icon = icon, tint = iconColor, size = 38.dp, cornerRadius = 11.dp, iconSize = 20.dp)
-        Spacer(modifier = Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = cs.onSurface)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+        ) {
+            PdGlowingIconTile(icon = icon, tint = iconColor, size = 40.dp, cornerRadius = 12.dp, iconSize = 20.dp)
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = cs.onSurface)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            }
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = Color(0xFFBBD7FF))
         }
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = cs.onSurfaceVariant)
     }
 }
 
@@ -722,23 +780,28 @@ private fun GroupedToggleRow(
     testTag: String? = null,
 ) {
     val cs = MaterialTheme.colorScheme
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 9.dp),
+    PdBubbleInsetRow(
+        cornerRadius = 16.dp,
+        accentGlow = if (checked) ElectricBlue else iconColor.copy(alpha = 0.55f),
     ) {
-        PdGlowingIconTile(icon = icon, tint = iconColor, size = 38.dp, cornerRadius = 11.dp, iconSize = 20.dp)
-        Spacer(modifier = Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = cs.onSurface)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 12.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+        ) {
+            PdGlowingIconTile(icon = icon, tint = iconColor, size = 40.dp, cornerRadius = 12.dp, iconSize = 20.dp)
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = cs.onSurface)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            }
+            PdBubbleSwitch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                modifier = if (testTag != null) Modifier.testTag(testTag) else Modifier,
+            )
         }
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            modifier = if (testTag != null) Modifier.testTag(testTag) else Modifier,
-        )
     }
 }
 

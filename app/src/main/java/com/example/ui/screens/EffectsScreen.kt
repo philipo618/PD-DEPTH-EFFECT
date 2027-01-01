@@ -54,6 +54,7 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.model.DepthConfig
 import com.example.data.model.SceneEffectMode
+import com.example.ui.components.PdBubbleSwitch
 import com.example.ui.components.PdGlowingCard
 import com.example.ui.viewmodel.MainUiState
 import java.io.File
@@ -209,7 +210,7 @@ fun EffectsScreen(
                                 color = cs.onSurfaceVariant,
                             )
                         }
-                        Switch(
+                        PdBubbleSwitch(
                             checked = sceneOn,
                             onCheckedChange = { enabled ->
                                 onUpdateConfig {
@@ -260,7 +261,7 @@ fun EffectsScreen(
                                 Text("Background Blur", style = MaterialTheme.typography.titleSmall, color = cs.onSurface)
                                 Text("Blur background smoothly.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                             }
-                            Switch(
+                            PdBubbleSwitch(
                                 checked = blurOn,
                                 onCheckedChange = { enabled ->
                                     onUpdateConfig {
@@ -409,6 +410,6 @@ fun ToggleRow(
             Text(title, style = MaterialTheme.typography.bodyMedium, color = cs.onSurface, fontWeight = FontWeight.Medium)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        PdBubbleSwitch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }

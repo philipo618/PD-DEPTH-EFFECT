@@ -71,6 +71,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.data.model.DepthConfig
 import com.example.system.LockScreenPermissions
 import com.example.system.LockScreenStatusSnapshot
+import com.example.ui.components.PdBubbleSwitch
 import com.example.ui.components.PdGlowingCard
 import com.example.ui.components.PdGlowingIconTile
 import com.example.ui.theme.EmeraldStatus
@@ -259,7 +260,7 @@ fun LockScreenActivationScreen(
                                     )
                                 }
                             }
-                            Switch(
+                            PdBubbleSwitch(
                                 checked = config.lockScreenEnabled,
                                 onCheckedChange = { enable ->
                                     if (enable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !status.postNotificationsGranted) {

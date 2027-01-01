@@ -290,7 +290,7 @@ object DepthCompositionEngine {
 
         val clockTop = cursorY
         val clockSizePx = config.clockSizeSp.coerceIn(56f, 180f) * scale
-        val heightScale = config.clockHeightScale.coerceIn(0.70f, 1.75f)
+        val heightScale = config.clockHeightScale.coerceIn(0.70f, 2.10f)
         val widthScale = config.clockWidthScale.coerceIn(0.68f, 1.35f)
         val letterSp = (config.clockLetterSpacingSp / config.clockSizeSp.coerceAtLeast(1f)).coerceIn(-0.18f, 0.28f)
 

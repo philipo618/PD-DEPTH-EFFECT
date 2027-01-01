@@ -536,8 +536,8 @@ class PDDepthEffectRobolectricTest {
 
     @Test
     fun versionMatchesReleaseUpdateTarget() {
-        assertEquals(2, BuildConfig.VERSION_CODE)
-        assertEquals("1.0.1", BuildConfig.VERSION_NAME)
+        assertEquals(3, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.0", BuildConfig.VERSION_NAME)
         assertEquals("com.aistudio.pdlockscreen.kqvzrm", BuildConfig.APPLICATION_ID)
     }
 
@@ -653,6 +653,8 @@ class PDDepthEffectRobolectricTest {
         assertEquals(2160, defaults.maxProcessingSizePx)
         assertEquals(ClockStylePreset.TALL_ELEGANT, defaults.clockStyle)
         assertEquals(ClockStylePreset.TALL_ELEGANT, ClockStylePreset.entries.first())
+        assertEquals(1.78f, ClockStylePreset.TALL_ELEGANT.defaultHeightScale, 0.001f)
+        assertEquals(1.78f, defaults.clockHeightScale, 0.001f)
         assertEquals(12, ClockStylePreset.entries.size)
 
         // Verify legacy clock style migration

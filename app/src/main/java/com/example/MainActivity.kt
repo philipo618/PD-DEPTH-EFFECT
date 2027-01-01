@@ -9,7 +9,9 @@ import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,7 +39,6 @@ import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
@@ -57,7 +58,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -172,64 +178,158 @@ class MainActivity : ComponentActivity() {
                             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
                             bottomBar = {
                                 if (!useRail) {
-                                    Surface(
-                                        color = if (isDark) Color(0xFF061022).copy(alpha = 0.96f) else cs.surface,
-                                        tonalElevation = 0.dp,
+                                    val dockShape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
+                                    val dockGlow = if (isDark) cs.primary else cs.outline
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .then(
+                                                if (isDark) {
+                                                    Modifier.shadow(
+                                                        elevation = 16.dp,
+                                                        shape = dockShape,
+                                                        ambientColor = dockGlow.copy(alpha = 0.45f),
+                                                        spotColor = dockGlow.copy(alpha = 0.60f),
+                                                    )
+                                                } else Modifier
+                                            )
+                                            .clip(dockShape)
+                                            .background(
+                                                if (isDark) {
+                                                    Brush.verticalGradient(
+                                                        colorStops = arrayOf(
+                                                            0.0f to Color(0xFF102447).copy(alpha = 0.96f),
+                                                            0.42f to Color(0xFF07132A).copy(alpha = 0.98f),
+                                                            1.0f to Color(0xFF030A18),
+                                                        )
+                                                    )
+                                                } else {
+                                                    Brush.verticalGradient(
+                                                        listOf(cs.surface, cs.surface)
+                                                    )
+                                                }
+                                            )
+                                            .border(
+                                                width = 1.dp,
+                                                brush = Brush.verticalGradient(
+                                                    listOf(
+                                                        if (isDark) Color(0xFF7CC4FF).copy(alpha = 0.56f) else cs.outlineVariant,
+                                                        Color.Transparent,
+                                                    )
+                                                ),
+                                                shape = dockShape,
+                                            )
+                                            .drawWithContent {
+                                                drawContent()
+                                                if (isDark) {
+                                                    // Glossy curved specular crest along top of bubble dock
+                                                    drawLine(
+                                                        brush = Brush.horizontalGradient(
+                                                            listOf(
+                                                                Color.Transparent,
+                                                                Color.White.copy(alpha = 0.36f),
+                                                                Color(0xFF93C5FD).copy(alpha = 0.48f),
+                                                                Color.White.copy(alpha = 0.36f),
+                                                                Color.Transparent,
+                                                            )
+                                                        ),
+                                                        start = Offset(size.width * 0.12f, 1.dp.toPx()),
+                                                        end = Offset(size.width * 0.88f, 1.dp.toPx()),
+                                                        strokeWidth = 1.5.dp.toPx(),
+                                                        cap = StrokeCap.Round,
+                                                    )
+                                                }
+                                            },
                                     ) {
-                                        Column(
+                                        Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .windowInsetsPadding(WindowInsets.navigationBars),
+                                                .windowInsetsPadding(WindowInsets.navigationBars)
+                                                .height(68.dp)
+                                                .padding(horizontal = 6.dp),
+                                            horizontalArrangement = Arrangement.SpaceEvenly,
+                                            verticalAlignment = Alignment.CenterVertically,
                                         ) {
-                                            HorizontalDivider(
-                                                thickness = 0.75.dp,
-                                                color = if (isDark) cs.primary.copy(alpha = 0.20f) else cs.outlineVariant,
-                                            )
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .height(64.dp),
-                                                horizontalArrangement = Arrangement.SpaceEvenly,
-                                                verticalAlignment = Alignment.CenterVertically,
-                                            ) {
-                                                AppTab.entries.forEach { tab ->
-                                                    val selected = activeSub == null && activeTab == tab
-                                                    val label = stringResource(tab.labelRes)
-                                                    val tint = if (selected) cs.primary else cs.onSurfaceVariant
-                                                    Column(
-                                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                                        verticalArrangement = Arrangement.Center,
-                                                        modifier = Modifier
-                                                            .weight(1f)
-                                                            .minimumInteractiveComponentSize()
-                                                            .height(60.dp)
-                                                            .clip(RoundedCornerShape(14.dp))
-                                                            .clickable { selectTab(tab) }
-                                                            .testTag(tab.testTag),
+                                            AppTab.entries.forEach { tab ->
+                                                val selected = activeSub == null && activeTab == tab
+                                                val label = stringResource(tab.labelRes)
+                                                val activeTint = Color(0xFF38A5FF)
+                                                val tint = if (selected) {
+                                                    if (isDark) activeTint else cs.primary
+                                                } else {
+                                                    if (isDark) Color(0xFFBFD4F5).copy(alpha = 0.72f) else cs.onSurfaceVariant
+                                                }
+                                                Column(
+                                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                                    verticalArrangement = Arrangement.Center,
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .minimumInteractiveComponentSize()
+                                                        .height(64.dp)
+                                                        .clip(RoundedCornerShape(16.dp))
+                                                        .clickable { selectTab(tab) }
+                                                        .testTag(tab.testTag),
+                                                ) {
+                                                    Box(
+                                                        contentAlignment = Alignment.Center,
+                                                        modifier = Modifier.size(34.dp),
                                                     ) {
+                                                        if (selected && isDark) {
+                                                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                                                drawCircle(
+                                                                    brush = Brush.radialGradient(
+                                                                        colors = listOf(
+                                                                            activeTint.copy(alpha = 0.42f),
+                                                                            activeTint.copy(alpha = 0.08f),
+                                                                            Color.Transparent,
+                                                                        )
+                                                                    ),
+                                                                    radius = size.minDimension * 0.72f,
+                                                                )
+                                                            }
+                                                        }
                                                         Icon(
                                                             imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
                                                             contentDescription = label,
                                                             tint = tint,
-                                                            modifier = Modifier.size(23.dp),
-                                                        )
-                                                        Spacer(modifier = Modifier.height(3.dp))
-                                                        Text(
-                                                            text = label,
-                                                            fontSize = 11.sp,
-                                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                                            color = tint,
-                                                            maxLines = 1,
-                                                        )
-                                                        Spacer(modifier = Modifier.height(3.dp))
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .width(if (selected) 26.dp else 0.dp)
-                                                                .height(3.dp)
-                                                                .clip(RoundedCornerShape(50))
-                                                                .background(if (selected) cs.primary else Color.Transparent),
+                                                            modifier = Modifier.size(24.dp),
                                                         )
                                                     }
+                                                    Text(
+                                                        text = label,
+                                                        fontSize = 11.sp,
+                                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                        color = tint,
+                                                        maxLines = 1,
+                                                    )
+                                                    Spacer(modifier = Modifier.height(4.dp))
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .width(if (selected) 34.dp else 0.dp)
+                                                            .height(3.dp)
+                                                            .then(
+                                                                if (selected && isDark) {
+                                                                    Modifier.shadow(
+                                                                        elevation = 6.dp,
+                                                                        shape = RoundedCornerShape(50),
+                                                                        ambientColor = activeTint,
+                                                                        spotColor = activeTint,
+                                                                    )
+                                                                } else Modifier
+                                                            )
+                                                            .clip(RoundedCornerShape(50))
+                                                            .background(
+                                                                if (selected) {
+                                                                    Brush.horizontalGradient(
+                                                                        listOf(Color(0xFF1A7BFF), Color(0xFF56C2FF))
+                                                                    )
+                                                                } else {
+                                                                    Brush.horizontalGradient(
+                                                                        listOf(Color.Transparent, Color.Transparent)
+                                                                    )
+                                                                }
+                                                            ),
+                                                    )
                                                 }
                                             }
                                         }

@@ -446,8 +446,8 @@ private fun ClockStylePreviewCard(
                             color = Color.White.copy(alpha = preset.defaultOpacity),
                             textAlign = TextAlign.Center,
                             modifier = Modifier.graphicsLayer(
-                                scaleY = preset.defaultHeightScale.coerceIn(0.95f, 1.48f),
-                                scaleX = preset.defaultWidthScale.coerceIn(0.86f, 1.06f),
+                                scaleY = preset.defaultHeightScale.coerceIn(0.95f, 1.78f),
+                                scaleX = preset.defaultWidthScale.coerceIn(0.84f, 1.06f),
                             ),
                         )
                     }
