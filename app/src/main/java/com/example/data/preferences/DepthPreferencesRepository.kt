@@ -377,7 +377,7 @@ class DepthPreferencesRepository(private val context: Context) {
             bgContrast = prefs[Keys.BG_CONTRAST] ?: 1.0f,
             bgSaturation = prefs[Keys.BG_SATURATION] ?: 1.0f,
             bgTemperature = prefs[Keys.BG_TEMPERATURE] ?: 0f,
-            sceneEffectMode = safeEnum(prefs[Keys.SCENE_MODE], SceneEffectMode.SUBTLE_PARALLAX),
+            sceneEffectMode = safeEnum(prefs[Keys.SCENE_MODE], SceneEffectMode.STATIC),
             sceneIntensity = prefs[Keys.SCENE_INTENSITY] ?: 0.6f,
             sceneTiltEnabled = prefs[Keys.SCENE_TILT] ?: true,
             respectReducedMotion = prefs[Keys.RESPECT_REDUCED_MOTION] ?: true,

@@ -651,6 +651,7 @@ class PDDepthEffectRobolectricTest {
         val defaults = DepthConfig()
         assertEquals(0.0f, defaults.backgroundDimAlpha, 0.0001f)
         assertEquals(2160, defaults.maxProcessingSizePx)
+        assertEquals(SceneEffectMode.STATIC, defaults.sceneEffectMode)
         assertEquals(ClockStylePreset.TALL_ELEGANT, defaults.clockStyle)
         assertEquals(ClockStylePreset.TALL_ELEGANT, ClockStylePreset.entries.first())
         assertEquals(1.78f, ClockStylePreset.TALL_ELEGANT.defaultHeightScale, 0.001f)

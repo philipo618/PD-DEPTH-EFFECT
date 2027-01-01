@@ -396,8 +396,8 @@ data class DepthConfig(
     val bgContrast: Float = 1.0f, // 0.6..1.6
     val bgSaturation: Float = 1.0f, // 0.0..1.8
     val bgTemperature: Float = 0f, // -1.0 cool .. +1.0 warm
-    // Scene Effect (3D / Parallax)
-    val sceneEffectMode: SceneEffectMode = SceneEffectMode.SUBTLE_PARALLAX,
+    // Scene Effect (3D / Parallax — OFF by default to keep original 1.0x wallpaper sharpness)
+    val sceneEffectMode: SceneEffectMode = SceneEffectMode.STATIC,
     val sceneIntensity: Float = 0.6f, // 0f..1f
     val sceneTiltEnabled: Boolean = true,
     val respectReducedMotion: Boolean = true,
