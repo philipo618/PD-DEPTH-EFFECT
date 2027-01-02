@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -126,6 +127,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _historyFlags = MutableStateFlow(Pair(false, false))
 
     private var processingJob: Job? = null
+    private var onlineSearchJob: Job? = null
     private var lastProcessedSignature: String? = null
     private var pendingCameraUri: Uri? = null
 
@@ -374,12 +376,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectOnlineCategory(category: OnlineWallpaperCategory) {
-        _onlineState.value = _onlineState.value.copy(selectedCategory = category, query = "")
+        _onlineState.update { it.copy(selectedCategory = category, query = "") }
         loadOnlineWallpapers(reset = true)
     }
 
     fun searchOnlineWallpapers(query: String) {
-        _onlineState.value = _onlineState.value.copy(query = query)
+        _onlineState.update { it.copy(query = query) }
         loadOnlineWallpapers(reset = true)
     }
 
@@ -387,43 +389,62 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val current = _onlineState.value
         if (!reset && (current.isLoadingMore || !current.hasMore)) return
         val effectiveQuery = current.query.trim().ifBlank { current.selectedCategory.searchQuery }
+        val fallbackQuery = if (current.query.isBlank()) current.selectedCategory.fallbackQuery else null
         val offset = if (reset) 0 else (current.nextOffset ?: return)
 
-        viewModelScope.launch {
-            _onlineState.value = current.copy(
-                isLoading = reset,
-                isLoadingMore = !reset,
-                isOffline = false,
-                errorMessage = null,
-            )
-            when (val res = onlineWallpaperRepository.searchWallpapers(effectiveQuery, offset = offset)) {
+        if (reset) {
+            onlineSearchJob?.cancel()
+        }
+        onlineSearchJob = viewModelScope.launch {
+            _onlineState.update {
+                it.copy(
+                    items = if (reset) emptyList() else it.items,
+                    isLoading = reset,
+                    isLoadingMore = !reset,
+                    isOffline = false,
+                    errorMessage = null,
+                )
+            }
+            when (
+                val res = onlineWallpaperRepository.searchWallpapers(
+                    query = effectiveQuery,
+                    fallbackQuery = fallbackQuery,
+                    offset = offset,
+                )
+            ) {
                 is OnlineFeedResult.Offline -> {
-                    _onlineState.value = _onlineState.value.copy(
-                        isLoading = false,
-                        isLoadingMore = false,
-                        isOffline = true,
-                        errorMessage = null,
-                    )
+                    _onlineState.update {
+                        it.copy(
+                            isLoading = false,
+                            isLoadingMore = false,
+                            isOffline = true,
+                            errorMessage = null,
+                        )
+                    }
                 }
                 is OnlineFeedResult.Error -> {
-                    _onlineState.value = _onlineState.value.copy(
-                        isLoading = false,
-                        isLoadingMore = false,
-                        isOffline = false,
-                        errorMessage = res.message,
-                    )
+                    _onlineState.update {
+                        it.copy(
+                            isLoading = false,
+                            isLoadingMore = false,
+                            isOffline = false,
+                            errorMessage = res.message,
+                        )
+                    }
                 }
                 is OnlineFeedResult.Success -> {
-                    val merged = if (reset) res.items else (_onlineState.value.items + res.items).distinctBy { it.id }
-                    _onlineState.value = _onlineState.value.copy(
-                        items = merged,
-                        isLoading = false,
-                        isLoadingMore = false,
-                        isOffline = false,
-                        errorMessage = null,
-                        nextOffset = res.nextOffset,
-                        hasMore = res.hasMore,
-                    )
+                    _onlineState.update { prev ->
+                        val merged = if (reset) res.items else (prev.items + res.items).distinctBy { it.id }
+                        prev.copy(
+                            items = merged,
+                            isLoading = false,
+                            isLoadingMore = false,
+                            isOffline = false,
+                            errorMessage = null,
+                            nextOffset = res.nextOffset,
+                            hasMore = res.hasMore,
+                        )
+                    }
                 }
             }
         }

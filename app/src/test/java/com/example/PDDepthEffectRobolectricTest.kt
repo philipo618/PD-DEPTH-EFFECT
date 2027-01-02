@@ -693,6 +693,13 @@ class PDDepthEffectRobolectricTest {
         assertTrue(searchUrl.contains("commons.wikimedia.org/w/api.php"))
         assertTrue(searchUrl.contains("gsroffset=18"))
         assertTrue(searchUrl.contains("gsrlimit=12"))
+        assertFalse("Pipes must be percent-encoded to avoid HTTP 400", searchUrl.contains("url|size"))
+        assertTrue(searchUrl.contains("url%7Csize%7Cmime%7Cextmetadata"))
+        assertTrue(OnlineWallpaperRepository.APP_USER_AGENT.contains("PDDepthEffectAndroid"))
+
+        assertEquals("mountain sunset", OnlineWallpaperRepository.simplifyQuery("mountain sunset photo wallpaper"))
+        assertEquals("alpine", OnlineWallpaperRepository.simplifyQuery("alpine lake"))
+        assertNull(OnlineWallpaperRepository.simplifyQuery("nature"))
 
         val pinUrl = OnlineWallpaperRepository.buildPinterestExploreUrl("dark minimal")
         assertTrue(pinUrl.startsWith("https://www.pinterest.com/search/pins/?q="))
@@ -702,6 +709,17 @@ class PDDepthEffectRobolectricTest {
               "continue": { "gsroffset": 18 },
               "query": {
                 "pages": {
+                  "100": {
+                    "pageid": 100,
+                    "title": "File:Wide_Mountain_Panorama.jpg",
+                    "imageinfo": [{
+                      "width": 2000,
+                      "height": 1200,
+                      "mime": "image/jpeg",
+                      "url": "https://upload.wikimedia.org/example/wide.jpg",
+                      "thumburl": "https://upload.wikimedia.org/example/wide_thumb.jpg"
+                    }]
+                  },
                   "101": {
                     "pageid": 101,
                     "title": "File:Alpine_Lake_Sunset.jpg",
@@ -727,6 +745,16 @@ class PDDepthEffectRobolectricTest {
                       "mime": "image/jpeg",
                       "url": "https://upload.wikimedia.org/example/small.jpg"
                     }]
+                  },
+                  "103": {
+                    "pageid": 103,
+                    "title": "File:Company_Logo_Vector.png",
+                    "imageinfo": [{
+                      "width": 1200,
+                      "height": 1200,
+                      "mime": "image/png",
+                      "url": "https://upload.wikimedia.org/example/logo.png"
+                    }]
                   }
                 }
               }
@@ -736,13 +764,16 @@ class PDDepthEffectRobolectricTest {
         val parsed = OnlineWallpaperRepository.parseWikimediaResponse(sampleJson, limit = 18)
         assertTrue(parsed is OnlineFeedResult.Success)
         val ok = parsed as OnlineFeedResult.Success
-        assertEquals(1, ok.items.size)
+        assertEquals(2, ok.items.size)
         assertTrue(ok.hasMore)
         assertEquals(18, ok.nextOffset)
+        // Portrait photo must sort first ahead of landscape photo
         val first = ok.items.first()
         assertEquals("Alpine Lake Sunset", first.title)
+        assertTrue(first.isPortrait)
         assertEquals("Jane Doe", first.author)
         assertEquals("CC BY-SA 4.0", first.license)
+        assertEquals("Wide Mountain Panorama", ok.items[1].title)
     }
 
     @Test
