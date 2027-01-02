@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Lock
@@ -58,6 +59,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
@@ -73,6 +75,7 @@ import com.example.R
 import com.example.data.model.DepthProcessingState
 import com.example.data.model.DepthProject
 import com.example.data.model.WallpaperItem
+import com.example.system.PinterestAppHelper
 import com.example.ui.components.DepthSceneCanvas
 import com.example.ui.components.PdBubbleButton
 import com.example.ui.components.PdGlowingCard
@@ -102,6 +105,7 @@ fun HomeScreen(
     onOpenProject: (DepthProject) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val cs = MaterialTheme.colorScheme
     val isDark = cs.background.luminance() < 0.35f
     val autoDark = when (val ds = uiState.depthState) {
@@ -460,55 +464,74 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     val showcase = uiState.wallpapers.take(4)
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(10.dp),
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth().padding(10.dp),
                     ) {
-                        showcase.forEach { wp ->
-                            val selected = wp.id == uiState.config.selectedWallpaperId
-                            val thumbShape = RoundedCornerShape(15.dp)
-                            Surface(
-                                shape = thumbShape,
-                                border = BorderStroke(
-                                    width = if (selected) 2.2.dp else 1.dp,
-                                    color = if (selected) Color(0xFF56B4FF) else Color.White.copy(alpha = 0.28f),
-                                ),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .aspectRatio(0.68f)
-                                    .then(
-                                        if (selected) {
-                                            Modifier.shadow(
-                                                elevation = 8.dp,
-                                                shape = thumbShape,
-                                                ambientColor = ElectricBlue,
-                                                spotColor = ElectricBlue,
-                                            )
-                                        } else Modifier
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            showcase.forEach { wp ->
+                                val selected = wp.id == uiState.config.selectedWallpaperId
+                                val thumbShape = RoundedCornerShape(15.dp)
+                                Surface(
+                                    shape = thumbShape,
+                                    border = BorderStroke(
+                                        width = if (selected) 2.2.dp else 1.dp,
+                                        color = if (selected) Color(0xFF56B4FF) else Color.White.copy(alpha = 0.28f),
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .aspectRatio(0.68f)
+                                        .then(
+                                            if (selected) {
+                                                Modifier.shadow(
+                                                    elevation = 8.dp,
+                                                    shape = thumbShape,
+                                                    ambientColor = ElectricBlue,
+                                                    spotColor = ElectricBlue,
+                                                )
+                                            } else Modifier
+                                        )
+                                        .clickable { onSelectWallpaper(wp) }
+                                        .testTag("home_popular_${wp.id}"),
+                                ) {
+                                    AsyncImage(
+                                        model = if (wp.isBundled) {
+                                            when (wp.drawableName) {
+                                                "img_portrait_woman" -> R.drawable.img_portrait_woman
+                                                "img_portrait_man" -> R.drawable.img_portrait_man
+                                                "img_camellia_flower" -> R.drawable.img_camellia_flower
+                                                "img_sunset_bonsai" -> R.drawable.img_sunset_bonsai
+                                                else -> null
+                                            }
+                                        } else {
+                                            wp.localFilePath?.let { File(it) }
+                                        },
+                                        contentDescription = wp.title,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize(),
                                     )
-                                    .clickable { onSelectWallpaper(wp) }
-                                    .testTag("home_popular_${wp.id}"),
-                            ) {
-                                AsyncImage(
-                                    model = if (wp.isBundled) {
-                                        when (wp.drawableName) {
-                                            "img_portrait_woman" -> R.drawable.img_portrait_woman
-                                            "img_portrait_man" -> R.drawable.img_portrait_man
-                                            "img_camellia_flower" -> R.drawable.img_camellia_flower
-                                            "img_sunset_bonsai" -> R.drawable.img_sunset_bonsai
-                                            else -> null
-                                        }
-                                    } else {
-                                        wp.localFilePath?.let { File(it) }
-                                    },
-                                    contentDescription = wp.title,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
+                                }
                             }
                         }
+                        PdBubbleButton(
+                            text = "Get More on Pinterest App",
+                            trailingIcon = Icons.AutoMirrored.Rounded.OpenInNew,
+                            startColor = Color(0xFFD60023),
+                            endColor = Color(0xFFFF3855),
+                            rimColor = Color(0xFFFFB2BE),
+                            height = 40.dp,
+                            fontSizeSp = 12f,
+                            onClick = {
+                                PinterestAppHelper.openWallpaperSearch(
+                                    context,
+                                    "3d depth effect lock screen wallpaper",
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth().testTag("home_pinterest_cta"),
+                        )
                     }
                 }
             }

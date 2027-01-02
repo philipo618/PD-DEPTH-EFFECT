@@ -22,10 +22,19 @@
         android:name="android.hardware.camera"
         android:required="false" />
 
-    <!-- Package visibility for the lock-screen camera shortcut intent (Android 11+) -->
+    <!-- Package visibility for camera shortcut & Pinterest app integration (Android 11+) -->
     <queries>
         <intent>
             <action android:name="android.media.action.STILL_IMAGE_CAMERA" />
+        </intent>
+        <package android:name="com.pinterest" />
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="pinterest" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" android:host="www.pinterest.com" />
         </intent>
     </queries>
 
@@ -44,12 +53,25 @@
             android:name=".MainActivity"
             android:exported="true"
             android:label="@string/app_name"
+            android:launchMode="singleTop"
             android:screenOrientation="portrait"
             android:theme="@style/Theme.PDDepthEffect"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Receive images shared directly from Pinterest or any Gallery/Photo app -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+            <!-- Handle Pin links shared from Pinterest app with clear import guidance -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
 

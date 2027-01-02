@@ -1,6 +1,8 @@
 package com.example
 
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -72,6 +74,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.system.PinterestAppHelper
 import com.example.ui.components.PdSapphireBackdrop
 import com.example.ui.components.WallpaperCropDialog
 import com.example.ui.screens.CreateScreen
@@ -116,6 +119,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         val initialActivation = intent?.getBooleanExtra(EXTRA_OPEN_ACTIVATION, false) == true
+        handleIncomingShareIntent(intent)
 
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -528,6 +532,44 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        handleIncomingShareIntent(intent)
+    }
+
+    private fun handleIncomingShareIntent(incoming: Intent?) {
+        if (incoming == null || incoming.action != Intent.ACTION_SEND) return
+        val mime = incoming.type.orEmpty()
+        when {
+            mime.startsWith("image/") -> {
+                val streamUri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    incoming.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    incoming.getParcelableExtra(Intent.EXTRA_STREAM)
+                } ?: incoming.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+
+                if (streamUri != null) {
+                    val label = PinterestAppHelper.resolveSharedImageLabel(incoming)
+                    viewModel.startGalleryCropImport(streamUri, initialLabel = label)
+                    // Consume action so configuration changes do not re-open the crop dialog.
+                    incoming.action = Intent.ACTION_MAIN
+                } else {
+                    viewModel.emitMessage("Could not read shared image. Save it in Pinterest, then tap Add Photo.")
+                    incoming.action = Intent.ACTION_MAIN
+                }
+            }
+
+            mime == "text/plain" -> {
+                val sharedText = incoming.getStringExtra(Intent.EXTRA_TEXT)
+                if (PinterestAppHelper.isPinterestLink(sharedText)) {
+                    viewModel.emitMessage(
+                        "Pinterest link received! In Pinterest tap ⋮ → Download image, then tap Add Photo or Share the image to PD Depth Effect."
+                    )
+                } else if (!sharedText.isNullOrBlank()) {
+                    viewModel.emitMessage("To use a wallpaper here, share the image file directly or save it and tap Add Photo.")
+                }
+                incoming.action = Intent.ACTION_MAIN
+            }
+        }
     }
 
     companion object {

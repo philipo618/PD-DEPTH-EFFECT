@@ -66,6 +66,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -85,15 +86,22 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.model.DepthProject
 import com.example.data.model.WallpaperItem
 import com.example.data.wallpaper.OnlineWallpaperCategory
 import com.example.data.wallpaper.OnlineWallpaperItem
-import com.example.data.wallpaper.OnlineWallpaperRepository
+import com.example.system.PinterestAppHelper
+import com.example.system.PinterestLaunchResult
+import com.example.ui.components.PdBubbleButton
 import com.example.ui.components.PdGlowingCard
+import com.example.ui.components.PdGlowingIconTile
 import com.example.ui.theme.ElectricBlue
+import com.example.ui.theme.EmeraldStatus
 import com.example.ui.theme.PdCrimson
 import com.example.ui.viewmodel.OnlineDiscoveryState
 import java.io.File
@@ -132,6 +140,8 @@ fun LibraryScreen(
 ) {
     val context = LocalContext.current
     val cs = MaterialTheme.colorScheme
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var pinterestInstalled by remember { mutableStateOf(PinterestAppHelper.isPinterestInstalled(context)) }
     var sectionTab by remember { mutableIntStateOf(0) } // 0 = Local & Saved, 1 = Online Discover
     var activeFilter by remember { mutableStateOf(GalleryFilter.ALL) }
     var searchOpen by remember { mutableStateOf(false) }
@@ -140,6 +150,27 @@ fun LibraryScreen(
     var showOverflowMenu by remember { mutableStateOf(false) }
     var showCreateChooser by remember { mutableStateOf(false) }
     var previewOnlineItem by remember { mutableStateOf<OnlineWallpaperItem?>(null) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                pinterestInstalled = PinterestAppHelper.isPinterestInstalled(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val launchPinterestSearch: (String) -> Unit = { query ->
+        when (PinterestAppHelper.openWallpaperSearch(context, query)) {
+            PinterestLaunchResult.OPENED_IN_APP ->
+                onShowMessage("Opened in Pinterest App — share or download any image to import.")
+            PinterestLaunchResult.OPENED_IN_BROWSER ->
+                onShowMessage("Pinterest app not found — opened in browser.")
+            PinterestLaunchResult.FAILED ->
+                onShowMessage("Unable to open Pinterest on this device.")
+        }
+    }
 
     LaunchedEffect(sectionTab) {
         if (sectionTab == 1 && onlineState.items.isEmpty() && !onlineState.isLoading && !onlineState.isOffline) {
@@ -486,23 +517,31 @@ fun LibraryScreen(
                 }
             }
 
-            Box(
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 10.dp),
             ) {
-                Button(
+                PdBubbleButton(
+                    text = "Add Photo",
+                    leadingIcon = Icons.Rounded.Add,
+                    height = 48.dp,
                     onClick = { showCreateChooser = true },
-                    shape = RoundedCornerShape(50),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp)
-                        .testTag("library_import_button"),
-                ) {
-                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Add Photo", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                }
+                    modifier = Modifier.weight(1.25f).testTag("library_import_button"),
+                )
+                PdBubbleButton(
+                    text = "Pinterest",
+                    trailingIcon = Icons.AutoMirrored.Rounded.OpenInNew,
+                    startColor = Color(0xFFD60023),
+                    endColor = Color(0xFFFF3855),
+                    rimColor = Color(0xFFFFB2BE),
+                    height = 48.dp,
+                    horizontalPadding = 14.dp,
+                    onClick = { launchPinterestSearch("3d depth effect lock screen wallpaper") },
+                    modifier = Modifier.weight(0.95f).testTag("library_local_pinterest_button"),
+                )
             }
         } else {
             // ── Online Discover Tab (Wikimedia Commons API + Pinterest Deep Link) ──
@@ -558,36 +597,127 @@ fun LibraryScreen(
                     }
                 }
 
-                // Official external Pinterest explore link (no scraping)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
-                ) {
-                    Text(
-                        text = "Wikimedia Commons (CC)",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = cs.onSurfaceVariant,
-                    )
-                    OutlinedButton(
-                        onClick = {
-                            val q = onlineSearchInput.ifBlank { onlineState.selectedCategory.label }
-                            val url = OnlineWallpaperRepository.buildPinterestExploreUrl(q)
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            runCatching { context.startActivity(intent) }
-                                .onFailure { onShowMessage("No browser available to open Pinterest.") }
-                        },
-                        shape = RoundedCornerShape(50),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.minimumInteractiveComponentSize().testTag("online_pinterest_button"),
+                // Native Pinterest App Connect Banner Card (deep-links directly into com.pinterest)
+                Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                    PdGlowingCard(
+                        cornerRadius = 20.dp,
+                        borderColor = PdCrimson.copy(alpha = 0.78f),
+                        modifier = Modifier.fillMaxWidth().testTag("online_pinterest_card"),
                     ) {
-                        Text("Explore on Pinterest", fontSize = 11.sp)
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(13.dp))
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.padding(14.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                    PdGlowingIconTile(
+                                        icon = Icons.Rounded.Wallpaper,
+                                        tint = Color(0xFFFF3855),
+                                        size = 40.dp,
+                                        cornerRadius = 12.dp,
+                                        iconSize = 20.dp,
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Column {
+                                        Text(
+                                            text = "Pinterest App Wallpapers",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = cs.onSurface,
+                                        )
+                                        Text(
+                                            text = if (pinterestInstalled) "Opens straight in Pinterest app" else "Install Pinterest app for best stability",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = cs.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = (if (pinterestInstalled) EmeraldStatus else Color(0xFFF59E0B)).copy(alpha = 0.18f),
+                                    border = BorderStroke(
+                                        0.8.dp,
+                                        (if (pinterestInstalled) EmeraldStatus else Color(0xFFF59E0B)).copy(alpha = 0.6f),
+                                    ),
+                                ) {
+                                    Text(
+                                        text = if (pinterestInstalled) "App Ready" else "Web",
+                                        color = if (pinterestInstalled) EmeraldStatus else Color(0xFFF59E0B),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    )
+                                }
+                            }
+
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            ) {
+                                PinterestAppHelper.WALLPAPER_SEARCH_TOPICS.forEach { (label, query) ->
+                                    FilterChip(
+                                        selected = false,
+                                        onClick = { launchPinterestSearch(query) },
+                                        shape = RoundedCornerShape(50),
+                                        label = { Text(label, fontSize = 11.sp) },
+                                    )
+                                }
+                            }
+
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                PdBubbleButton(
+                                    text = if (pinterestInstalled) "Open Pinterest App" else "Browse Pinterest",
+                                    trailingIcon = Icons.AutoMirrored.Rounded.OpenInNew,
+                                    startColor = Color(0xFFD60023),
+                                    endColor = Color(0xFFFF3855),
+                                    rimColor = Color(0xFFFFB2BE),
+                                    height = 42.dp,
+                                    fontSizeSp = 12f,
+                                    onClick = {
+                                        val q = onlineSearchInput.ifBlank { onlineState.selectedCategory.label }
+                                        launchPinterestSearch(q)
+                                    },
+                                    modifier = Modifier.weight(1.35f).testTag("online_pinterest_button"),
+                                )
+                                OutlinedButton(
+                                    onClick = {
+                                        if (pinterestInstalled) {
+                                            val res = PinterestAppHelper.openPinterestHome(context)
+                                            if (res == PinterestLaunchResult.FAILED) {
+                                                onShowMessage("Unable to open Pinterest.")
+                                            }
+                                        } else {
+                                            if (!PinterestAppHelper.openPinterestInPlayStore(context)) {
+                                                onShowMessage("Unable to open Google Play Store.")
+                                            }
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(50),
+                                    modifier = Modifier.weight(0.9f).height(42.dp).testTag("online_pinterest_secondary_button"),
+                                ) {
+                                    Text(if (pinterestInstalled) "My Pins" else "Get App", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+
+                            Text(
+                                text = "Tip: Inside Pinterest, tap Share → PD Depth Effect (or Download image & Add Photo).",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = cs.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
+
+                Text(
+                    text = "Wikimedia Commons (CC)",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = cs.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                )
 
                 LazyColumn(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),

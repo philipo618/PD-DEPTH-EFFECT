@@ -47,6 +47,7 @@ import com.example.system.CarrierInfoMonitor
 import com.example.system.CarrierSimInfo
 import com.example.system.CarrierStatus
 import com.example.system.LockScreenPermissions
+import com.example.system.PinterestAppHelper
 import com.example.ui.components.renderCroppedPortraitBitmap
 import com.example.wallpaper.DepthCompositionEngine
 import kotlinx.serialization.encodeToString
@@ -536,8 +537,8 @@ class PDDepthEffectRobolectricTest {
 
     @Test
     fun versionMatchesReleaseUpdateTarget() {
-        assertEquals(3, BuildConfig.VERSION_CODE)
-        assertEquals("1.1.0", BuildConfig.VERSION_NAME)
+        assertEquals(4, BuildConfig.VERSION_CODE)
+        assertEquals("1.2.0", BuildConfig.VERSION_NAME)
         assertEquals("com.aistudio.pdlockscreen.kqvzrm", BuildConfig.APPLICATION_ID)
     }
 
@@ -742,5 +743,38 @@ class PDDepthEffectRobolectricTest {
         assertEquals("Alpine Lake Sunset", first.title)
         assertEquals("Jane Doe", first.author)
         assertEquals("CC BY-SA 4.0", first.license)
+    }
+
+    @Test
+    fun pinterestAppHelperBuildsNativeAndFallbackIntents() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val appSearch = PinterestAppHelper.buildPinterestAppSearchIntent("dark amoled")
+        assertEquals(PinterestAppHelper.PINTEREST_PACKAGE, appSearch.`package`)
+        assertTrue(appSearch.dataString.orEmpty().startsWith("pinterest://search/pins/?q="))
+        assertTrue(appSearch.dataString.orEmpty().contains("dark+amoled"))
+
+        val pkgHttps = PinterestAppHelper.buildPinterestPackageHttpsIntent("nature")
+        assertEquals(PinterestAppHelper.PINTEREST_PACKAGE, pkgHttps.`package`)
+        assertTrue(pkgHttps.dataString.orEmpty().startsWith("https://www.pinterest.com/search/pins/?q="))
+
+        val web = PinterestAppHelper.buildPinterestWebIntent("minimal")
+        assertNull(web.`package`)
+        assertTrue(web.dataString.orEmpty().startsWith("https://www.pinterest.com/search/pins/?q="))
+
+        assertTrue(PinterestAppHelper.isPinterestLink("https://pin.it/abc123"))
+        assertTrue(PinterestAppHelper.isPinterestLink("https://www.pinterest.com/pin/123456/"))
+        assertFalse(PinterestAppHelper.isPinterestLink("https://example.com/photo.jpg"))
+
+        val pinShareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "image/*"
+            putExtra(Intent.EXTRA_TEXT, "https://pin.it/xyz987")
+        }
+        assertEquals("Pinterest Photo", PinterestAppHelper.resolveSharedImageLabel(pinShareIntent))
+
+        val genericShareIntent = Intent(Intent.ACTION_SEND).apply { type = "image/*" }
+        assertEquals("Shared Wallpaper", PinterestAppHelper.resolveSharedImageLabel(genericShareIntent))
+
+        // In Robolectric default environment com.pinterest is not installed
+        assertFalse(PinterestAppHelper.isPinterestInstalled(context))
     }
 }

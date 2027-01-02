@@ -178,7 +178,7 @@ class OnlineWallpaperRepository(private val context: Context) {
     }
 
     companion object {
-        private const val USER_AGENT = "PDDepthEffectAndroid/1.0.1 (philipodickson96@gmail.com)"
+        private const val USER_AGENT = "PDDepthEffectAndroid/1.2.0 (philipodickson96@gmail.com)"
 
         fun buildSearchUrl(query: String, offset: Int = 0, limit: Int = 18): String {
             val searchWithFilter = "$query filetype:bitmap"
